@@ -1,0 +1,33 @@
+/* Saffron Vault page frame: warm market-night backdrop, centred room. */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 50% 30%, #2e4a44 0%, #14261f 70%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Georgia, "Times New Roman", serif;
+}
+#stage { width: min(1280px, 100vw); padding: 10px; }
+#vault {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 4px solid #c9973a;
+  border-radius: 10px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  background: #173f3a;
+}
+#hint {
+  color: #f7e3ae;
+  text-align: center;
+  padding: 8px 4px 0;
+  font-size: 14px;
+}
+#selftest { color: #7ae8c8; text-align: center; font-size: 13px; padding-top: 4px; }
+body.shot { align-items: flex-start; }
+body.shot #stage { width: 1280px; padding: 0; }
+body.shot #vault { border: none; border-radius: 0; }
+body.shot #hint, body.shot #selftest { display: none; }
