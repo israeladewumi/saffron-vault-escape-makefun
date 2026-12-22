@@ -108,18 +108,19 @@ export function drawAtlas(ctx, state) {
     textFit(ctx, '✦ ' + medal.name.toUpperCase(), x + 96, y + 13, 182, 13, '#f7e3ae');
     textFit(ctx, medal.test, x + 96, y + 29, 182, 11.5, '#cfe8dd');
   });
-  // Spice collection: all 36 named, two rows of eighteen.
+  // Spice collection: all 36 named, three rows of twelve so every
+  // name stays readable at contact-sheet size.
   text(ctx, 'SPICE COLLECTION', 36, 472, 15, '#ffd98a', 'left', '800');
   text(ctx, '36 NAMED SPICES', 240, 472, 20, '#ffffff', 'left', '800');
   SPICES.forEach((spice, i) => {
-    const x = 36 + (i % 18) * 68;
-    const y = 484 + Math.floor(i / 18) * 30;
+    const x = 36 + (i % 12) * 102;
+    const y = 478 + Math.floor(i / 12) * 22;
     ctx.fillStyle = spice.colour;
-    rr(ctx, x, y, 62, 25, 5); ctx.fill();
+    rr(ctx, x, y, 96, 20, 5); ctx.fill();
     ctx.strokeStyle = 'rgba(255,246,221,0.5)'; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.fillStyle = 'rgba(20,10,24,0.38)';
-    rr(ctx, x, y, 62, 25, 5); ctx.fill();
-    textFit(ctx, spice.short, x + 31, y + 13, 58, 10.5, '#ffffff');
+    rr(ctx, x, y, 96, 20, 5); ctx.fill();
+    textFit(ctx, spice.short, x + 48, y + 10, 90, 13, '#ffffff');
   });
   // Six mode cards.
   MODES.forEach((mode, i) => {
@@ -134,6 +135,27 @@ export function drawAtlas(ctx, state) {
     textFit(ctx, mode.blurb, x + 96, 579, 182, 10.5, '#f7e3ae');
     addHotspot(x, 548, 192, 42, 'mode', mode.id, mode.name);
   });
+}
+
+// Room 12 while the run is still live: the final-trial banner names
+// the stakes (one scent left, wrong scent resets) over the dawn door
+// scene, with the trail chain and the priced risk in reading size.
+export function drawFinalTrialBanner(ctx, state) {
+  const room = state.room;
+  ctx.fillStyle = 'rgba(23,63,58,0.96)';
+  rr(ctx, 272, 428, 636, 158, 14); ctx.fill();
+  ctx.strokeStyle = '#e8a812'; ctx.lineWidth = 3.5; ctx.stroke();
+  text(ctx, 'THE FINAL TRIAL — ONE SCENT LEFT', 590, 460, 30, '#f7e3ae', 'center', '800');
+  const chain = room.trail.map((spice, i) =>
+    (i < room.dialStep ? '✓ ' : '') + spice.toUpperCase()).join('  →  ');
+  textFit(ctx, chain, 590, 492, 600, 24, '#ffffff');
+  text(ctx, 'wrong scent resets the dial · the dawn door waits · medals ' +
+    medalsEarned(state.medals) + '/144', 590, 520, 16, '#ffb3a0', 'center', '800');
+  ctx.fillStyle = '#e8a812';
+  rr(ctx, 340, 532, 500, 42, 9); ctx.fill();
+  textFit(ctx, 'LAST LOCK PAYS ' + fmt(LOCK_POINTS) + ' x STREAK ' +
+    streakMult(state.streak + 1) + ' x MODE ' + state.mode.mult +
+    ' = ' + fmt(nextLockValue(state)), 590, 553, 480, 20, '#3a2405');
 }
 
 export function drawFinalePanel(ctx, state) {

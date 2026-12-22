@@ -89,14 +89,17 @@ export function stageShot(state, shot) {
     trimMedals(state, 62);
     state.message = 'Eight rooms escaped, the saffron wing ahead. Medals, spices and modes on one wall.';
   } else if (shot === 'finale') {
-    // The finished run: dawn door open, keeper celebrating, panel low.
+    // The final trial in action, not the finished panel: room 12,
+    // two locks open, dial two scents true, one scent between the
+    // player and dawn — risk still live on the frame.
     playToRoom(state, 12);
-    solveRoom(state, { extraJars: 2 });
+    solveRoom(state, { extraJars: 2, dialSteps: 2 });
     state.room.elapsed = 188;
-    tryDoor(state);
-    state.streak = 8;
+    state.streak = 10;
     state.bestStreak = 11;
-    trimMedals(state, 101);
+    trimMedals(state, 118);
+    state.message = 'The final trial: two scents true, one to go — ' +
+      state.room.trail[2] + '. Wrong scent resets the dial at dawn.';
   }
   return state;
 }
