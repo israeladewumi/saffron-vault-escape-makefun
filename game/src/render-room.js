@@ -39,7 +39,7 @@ export function drawHud(ctx, state) {
   text(ctx, 'SCORE', 1008, 17, 12, '#ffd98a', 'right', '800');
   text(ctx, fmt(state.score), 1008, 41, 31, '#ffffff', 'right', '800');
   text(ctx, 'STREAK x' + state.streak, 1026, 20, 15, '#ffd98a', 'left', '800');
-  text(ctx, 'MEDALS ' + medalsEarned(state.medals) + '/96', 1026, 42, 15, '#cfe8dd', 'left', '800');
+  text(ctx, 'MEDALS ' + medalsEarned(state.medals) + '/144', 1026, 42, 15, '#cfe8dd', 'left', '800');
   const limit = state.mode.limit;
   const t = limit ? clockText(limit - state.room.elapsed) + ' LEFT' : clockText(state.room.elapsed);
   text(ctx, t, 1258, 20, 17, '#ffffff', 'right', '800');
@@ -688,9 +688,14 @@ function drawDial(ctx, state) {
   ctx.fillStyle = '#3a2a3e';
   rr(ctx, 1116, 284, 152, 216, 11); ctx.fill();
   ctx.strokeStyle = '#c9973a'; ctx.lineWidth = 3; ctx.stroke();
-  const title = room.locks[2].open ? 'LOCK 3 · SCENT DIAL' :
-    'LOCK 3 · DIAL · TRAIL ' + room.dialStep + '/3';
-  textFit(ctx, title, 1192, 301, 142, 14, '#ffd98a');
+  const title = room.locks[2].open ? 'LOCK 3 · DIAL' :
+    'LOCK 3 · TRAIL ' + room.dialStep + '/3';
+  textFit(ctx, title, 1180, 301, 118, 14, '#ffd98a');
+  // Zoom plate: opens the dial close-up at reading size (or Z).
+  ctx.fillStyle = '#e8a812';
+  rr(ctx, 1232, 290, 32, 22, 6); ctx.fill();
+  text(ctx, '⤢', 1248, 302, 15, '#3a2405', 'center', '800');
+  addHotspot(1228, 286, 40, 30, 'dialzoom', null, 'Zoom the scent dial close');
   const cx = 1192;
   const cy = 388;
   room.dial.forEach((name, i) => {
@@ -780,11 +785,195 @@ function drawCrate(ctx, x, y, w, h, mound, label) {
   text(ctx, label, x + w / 2, y + h - 14, 12, '#fff6dd', 'center', '800');
 }
 
-// The floor earns its keep: crates of spice, open piles, scattered
-// grains and a footprint trail crossing the rug to the door.
+// Each room's signature prop, drawn big on the floor boards with
+// its name plate: pepper mill, ledger stack, brass scales, ice
+// blocks, tea pots, seal press, abacus, perfume bottles, market
+// lanterns, cinnamon bundles, export crates, dawn window.
+function drawRoomProp(ctx, state) {
+  const prop = state.room.prop;
+  const x = 14;
+  const y = 506;
+  groundShadow(ctx, x + 84, y + 90, 86, 8, 0.32);
+  ctx.fillStyle = '#4a3220';
+  rr(ctx, x, y, 168, 88, 8); ctx.fill();
+  ctx.strokeStyle = '#c9973a'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.save();
+  ctx.translate(x + 84, y + 40);
+  if (prop.kind === 'scales') {
+    ctx.strokeStyle = '#e8c85a'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, 26); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-52, -24); ctx.lineTo(52, -24); ctx.stroke();
+    for (const sx of [-52, 52]) {
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(sx, -24); ctx.lineTo(sx - 20, 4);
+      ctx.moveTo(sx, -24); ctx.lineTo(sx + 20, 4); ctx.stroke();
+      ctx.fillStyle = '#c9973a';
+      ctx.beginPath(); ctx.ellipse(sx, 8, 24, 8, 0, 0, Math.PI); ctx.fill();
+    }
+    ctx.fillStyle = '#e8a812';
+    ctx.beginPath(); ctx.ellipse(-52, 2, 16, 8, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#33302e';
+    ctx.fillRect(38, -6, 28, 12);
+    ctx.fillStyle = '#8a6238'; ctx.fillRect(-26, 26, 52, 8);
+  } else if (prop.kind === 'abacus') {
+    ctx.strokeStyle = '#8a5a1e'; ctx.lineWidth = 5;
+    ctx.strokeRect(-62, -30, 124, 62);
+    for (let r = 0; r < 4; r++) {
+      ctx.strokeStyle = 'rgba(240,220,180,0.7)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-62, -18 + r * 16); ctx.lineTo(62, -18 + r * 16); ctx.stroke();
+      for (let b = 0; b < 6; b++) {
+        ctx.fillStyle = ['#b5502a', '#e8a812', '#2e6e5e', '#7a3b5e'][r];
+        ctx.beginPath();
+        ctx.ellipse(-48 + b * 17 + (r % 2) * 7, -18 + r * 16, 7, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (prop.kind === 'ice') {
+    for (const [bx, by, s] of [[-52, 6, 52], [2, -14, 60], [48, 10, 44]]) {
+      ctx.fillStyle = 'rgba(190,228,240,0.92)';
+      rr(ctx, bx - s / 2, by - s / 2, s, s, 7); ctx.fill();
+      ctx.strokeStyle = '#7ab8cc'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath();
+      ctx.moveTo(bx - s / 4, by - s / 3); ctx.lineTo(bx, by);
+      ctx.lineTo(bx - s / 5, by + s / 3); ctx.stroke();
+    }
+  } else if (prop.kind === 'lanterns') {
+    for (const [lx, c] of [[-50, '#e8a812'], [0, '#c41e1e'], [50, '#2e9a8a']]) {
+      ctx.strokeStyle = '#5a4020'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(lx, -38); ctx.lineTo(lx, -22); ctx.stroke();
+      ctx.fillStyle = c;
+      ctx.beginPath(); ctx.ellipse(lx, 2, 24, 28, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(60,30,10,0.55)'; ctx.lineWidth = 2;
+      for (const dx of [-14, 0, 14]) {
+        ctx.beginPath(); ctx.ellipse(lx + dx / 2, 2, Math.abs(dx) + 6, 28, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = '#ffe9a8';
+      ctx.beginPath(); ctx.arc(lx, 2, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#c9973a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(lx, 30); ctx.lineTo(lx, 38); ctx.stroke();
+    }
+  } else if (prop.kind === 'perfume') {
+    const bottles = [[-52, '#d96a8a', 44], [-18, '#7ac7b8', 58], [18, '#e8a812', 50], [52, '#9a7ad9', 40]];
+    for (const [bx, c, h] of bottles) {
+      ctx.fillStyle = c;
+      rr(ctx, bx - 14, 32 - h, 28, h, 6); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,246,221,0.75)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#c9973a';
+      ctx.fillRect(bx - 6, 24 - h, 12, 10);
+      ctx.beginPath(); ctx.arc(bx, 18 - h, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff6dd';
+      ctx.fillRect(bx - 9, 14, 18, 12);
+    }
+  } else if (prop.kind === 'bundles') {
+    for (let i = 0; i < 5; i++) {
+      ctx.save();
+      ctx.translate(-52 + i * 26, 4);
+      ctx.rotate((i - 2) * 0.14);
+      ctx.fillStyle = i % 2 ? '#8a4a26' : '#a85e32';
+      rr(ctx, -9, -34, 18, 68, 8); ctx.fill();
+      ctx.strokeStyle = 'rgba(60,32,12,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = '#d9b878'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-10, -6); ctx.lineTo(10, -6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-10, 8); ctx.lineTo(10, 8); ctx.stroke();
+      ctx.restore();
+    }
+  } else if (prop.kind === 'sunrise') {
+    const grad = ctx.createLinearGradient(0, -36, 0, 34);
+    grad.addColorStop(0, '#ffe9a8'); grad.addColorStop(1, '#d96a3a');
+    ctx.fillStyle = grad;
+    rr(ctx, -62, -36, 124, 70, 8); ctx.fill();
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath(); ctx.arc(0, 6, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#40284a';
+    ctx.fillRect(-62, 18, 124, 16);
+    for (const cx of [-38, 30]) {
+      ctx.beginPath(); ctx.arc(cx, 20, 17, Math.PI, 0); ctx.fill();
+    }
+    ctx.strokeStyle = '#5e3d20'; ctx.lineWidth = 5;
+    ctx.strokeRect(-62, -36, 124, 70);
+    ctx.beginPath(); ctx.moveTo(0, -36); ctx.lineTo(0, 34); ctx.stroke();
+  } else if (prop.kind === 'teapot') {
+    for (const [tx, c, s] of [[-42, '#27665f', 1], [34, '#b5502a', 0.8]]) {
+      ctx.save(); ctx.translate(tx, 8); ctx.scale(s, s);
+      ctx.fillStyle = c;
+      ctx.beginPath(); ctx.ellipse(0, 8, 34, 24, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-30, 0); ctx.quadraticCurveTo(-52, -8, -54, -22);
+      ctx.lineTo(-40, -16); ctx.quadraticCurveTo(-34, -6, -26, -4);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = c; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(36, 4, 15, -1.1, 1.1); ctx.stroke();
+      ctx.fillStyle = '#c9973a';
+      ctx.beginPath(); ctx.arc(0, -18, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  } else if (prop.kind === 'ledgers') {
+    const books = [['#7a2e3e', 104], ['#27665f', 92], ['#8a5a1e', 80]];
+    books.forEach(([c, w], i) => {
+      ctx.fillStyle = c;
+      rr(ctx, -w / 2, 16 - i * 20, w, 19, 3); ctx.fill();
+      ctx.fillStyle = '#fff6dd';
+      ctx.fillRect(-w / 2 + 7, 19 - i * 20, w - 14, 4);
+      ctx.fillStyle = '#e8c85a';
+      ctx.fillRect(-w / 2 + 12, 16 - i * 20, 5, 19);
+    });
+    ctx.strokeStyle = '#33302e'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(28, -30); ctx.quadraticCurveTo(48, -38, 58, -26); ctx.stroke();
+  } else if (prop.kind === 'mill') {
+    ctx.fillStyle = '#5e3d20';
+    ctx.beginPath();
+    ctx.moveTo(-26, 32); ctx.lineTo(-18, -18); ctx.lineTo(18, -18); ctx.lineTo(26, 32);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#8a6238';
+    ctx.beginPath(); ctx.ellipse(0, -18, 20, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#33302e';
+    for (let i = 0; i < 9; i++) {
+      ctx.beginPath();
+      ctx.arc(-14 + (i % 3) * 14, -24 - Math.floor(i / 3) * 7, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#c9973a'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(38, -38); ctx.stroke();
+    ctx.fillStyle = '#b5502a';
+    ctx.beginPath(); ctx.arc(42, -38, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(51,48,46,0.85)';
+    ctx.beginPath(); ctx.ellipse(0, 36, 34, 6, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (prop.kind === 'seals') {
+    ctx.fillStyle = '#6e4a28';
+    rr(ctx, -58, 18, 116, 14, 4); ctx.fill();
+    ctx.fillRect(-8, -30, 16, 50);
+    ctx.fillStyle = '#c9973a';
+    ctx.beginPath(); ctx.arc(0, -34, 12, 0, Math.PI * 2); ctx.fill();
+    for (const sx of [-40, 0, 40]) {
+      ctx.fillStyle = '#a81e3e';
+      ctx.beginPath(); ctx.arc(sx, 12, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 2; ctx.stroke();
+      text(ctx, '✦', sx, 13, 15, '#ffd98a', 'center', '800');
+    }
+  } else {
+    // Export crates with stencilled stamps.
+    drawCrate(ctx, -78, -34, 72, 66, '#e8a812', 'EXPORT');
+    drawCrate(ctx, 8, -34, 72, 66, '#b23a1e', 'LAGOS');
+    ctx.save();
+    ctx.translate(42, -16); ctx.rotate(-0.22);
+    ctx.strokeStyle = '#a81e3e'; ctx.lineWidth = 3;
+    ctx.strokeRect(-30, -12, 60, 24);
+    text(ctx, 'SEALED', 0, 1, 13, '#a81e3e', 'center', '800');
+    ctx.restore();
+  }
+  ctx.restore();
+  ctx.fillStyle = 'rgba(23,63,58,0.95)';
+  rr(ctx, x + 8, y + 64, 152, 20, 6); ctx.fill();
+  textFit(ctx, prop.name, x + 84, y + 75, 144, 13, '#f7e3ae');
+  addHotspot(x, y, 168, 88, 'lid', null, 'Look at the ' + prop.name.toLowerCase());
+}
+
+// The floor earns its keep: the room's signature prop, crates of
+// spice, open piles, scattered grains and a footprint trail.
 function drawFloorDressing(ctx, state) {
-  drawCrate(ctx, 8, 514, 84, 80, '#e8a812', 'SAFFRON');
-  drawCrate(ctx, 98, 514, 84, 80, '#b23a1e', 'PAPRIKA');
+  drawRoomProp(ctx, state);
   drawCrate(ctx, 1110, 514, 78, 80, '#7a9a3a', 'CARDAMOM');
   drawCrate(ctx, 1194, 514, 78, 80, '#d96a8a', 'ROSE');
   const piles = [[470, '#e0b400'], [592, '#b23a1e'], [714, '#7a9a3a']];

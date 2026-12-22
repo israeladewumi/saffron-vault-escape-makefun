@@ -3,6 +3,7 @@ import { W, H } from './config.js';
 import { newGame, tick } from './state.js';
 import { drawHud, drawRoom, clearHotspots } from './render-room.js';
 import { drawInventoryBar, drawAtlas, drawFinalePanel } from './render-hud.js';
+import { drawDialCloseUp } from './render-dial.js';
 import { attachInput } from './input.js';
 import { stageShot } from './shots.js';
 import { runSelftest } from './selftest.js';
@@ -27,6 +28,7 @@ export function draw() {
   } else {
     drawRoom(ctx, state);
     if (state.screen === 'finale') drawFinalePanel(ctx, state);
+    if (state.dialZoom) drawDialCloseUp(ctx, state);
   }
   drawInventoryBar(ctx, state);
 }

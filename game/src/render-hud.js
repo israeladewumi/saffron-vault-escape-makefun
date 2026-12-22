@@ -4,7 +4,7 @@
 // finale panel, low on the frame so Auntie Bisi and the open door
 // stay in shot.
 import { W, H, MODES, fmt, LOCK_POINTS, streakMult, nextLockValue } from './config.js';
-import { ROOM_NAMES } from './rooms.js';
+import { ROOM_NAMES, ROOM_PROPS } from './rooms.js';
 import { SPICES } from './spices.js';
 import { MEDAL_DEFS, medalsEarned } from './medals.js';
 import { rr, text, addHotspot, wrapLines } from './canvas-kit.js';
@@ -51,83 +51,88 @@ export function drawInventoryBar(ctx, state) {
   textFit(ctx, fmt(LOCK_POINTS) + ' x STREAK ' + streakMult(state.streak + 1) +
     ' x MODE ' + state.mode.mult + ' = ' + fmt(nextLockValue(state)),
     1128, 648, 258, 19, '#3a2405');
-  drawButton(ctx, 992, 678, 130, 32, 'HINT (' + state.hintsLeft + ')', 'hint');
-  drawButton(ctx, 1134, 678, 130, 32, 'VAULT ATLAS', 'atlas');
+  drawButton(ctx, 992, 678, 86, 32, 'HINT (' + state.hintsLeft + ')', 'hint');
+  drawButton(ctx, 1086, 678, 86, 32, 'DIAL ZOOM', 'dialzoom');
+  drawButton(ctx, 1180, 678, 84, 32, 'ATLAS', 'atlas');
 }
 
 export function drawButton(ctx, x, y, w, h, label, action) {
   ctx.fillStyle = '#b5502a';
   rr(ctx, x, y, w, h, 7); ctx.fill();
   ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 2; ctx.stroke();
-  text(ctx, label, x + w / 2, y + h / 2 + 1, 14.5, '#ffffff', 'center', '800');
+  textFit(ctx, label, x + w / 2, y + h / 2 + 1, w - 8, 14.5, '#ffffff');
   addHotspot(x, y, w, h, action, null, label);
 }
 
 export function drawAtlas(ctx, state) {
   ctx.fillStyle = '#173f3a';
   ctx.fillRect(0, 88, W, 508);
-  textFit(ctx, 'THE VAULT ATLAS — 12 ROOMS · 36 LOCKS · 48 CLUES · 96 MEDALS · 24 SPICES · 4 MODES',
-    W / 2, 114, 1220, 25, '#f7e3ae');
+  textFit(ctx, 'THE VAULT ATLAS — 12 ROOMS · 36 LOCKS · 48 CLUES · 144 MEDALS · 36 SPICES · 6 MODES',
+    W / 2, 112, 1220, 25, '#f7e3ae');
   text(ctx, 'Auntie Bisi guards every room: key in a jar, code on the sacks, trail on the painting',
-    W / 2, 140, 15.5, '#cfe8dd', 'center', '600');
-  // Room cards, large enough to read the names.
+    W / 2, 136, 15.5, '#cfe8dd', 'center', '600');
+  // Room cards grouped by wing, each naming its signature prop.
+  const wingNames = ['PEPPER', 'CARDAMOM', 'SAFFRON', 'CINNAMON'];
   ROOM_NAMES.forEach((name, i) => {
     const x = 36 + (i % 6) * 204;
-    const y = 156 + Math.floor(i / 6) * 106;
+    const y = 148 + Math.floor(i / 6) * 96;
     const done = i < state.roomsDone;
     const current = i + 1 === state.room.room && !state.finished;
     ctx.fillStyle = done ? '#2e6e4e' : current ? '#b5502a' : '#24524c';
-    rr(ctx, x, y, 192, 96, 10); ctx.fill();
+    rr(ctx, x, y, 192, 88, 10); ctx.fill();
     ctx.strokeStyle = current ? '#ffd98a' : 'rgba(255,220,150,0.35)';
     ctx.lineWidth = current ? 3.5 : 1.5; ctx.stroke();
-    text(ctx, 'ROOM ' + (i + 1) + (done ? ' ✓ ESCAPED' : current ? ' · YOU ARE HERE' : ''),
-      x + 96, y + 19, 13, '#ffd98a', 'center', '800');
-    wrapLines(ctx, name, 172, 16, '700', 2).forEach((line, li) => {
-      text(ctx, line, x + 96, y + 44 + li * 19, 16, '#ffffff', 'center');
+    text(ctx, wingNames[Math.floor(i / 3)] + ' · ROOM ' + (i + 1) +
+      (done ? ' ✓' : current ? ' · HERE' : ''),
+      x + 96, y + 15, 12, '#ffd98a', 'center', '800');
+    wrapLines(ctx, name, 172, 15.5, '700', 2).forEach((line, li) => {
+      text(ctx, line, x + 96, y + 35 + li * 17, 15.5, '#ffffff', 'center');
     });
-    const roomMedals = state.medals.slice(i * 8, i * 8 + 8).filter(Boolean).length;
-    text(ctx, '3 locks · 4 clues · medals ' + roomMedals + '/8',
-      x + 96, y + 82, 12.5, '#cfe8dd', 'center');
-    addHotspot(x, y, 192, 96, 'roomcard', i + 1, name);
+    textFit(ctx, ROOM_PROPS[i].name, x + 96, y + 68, 176, 11.5, '#f7e3ae');
+    const per = MEDAL_DEFS.length;
+    const roomMedals = state.medals.slice(i * per, i * per + per)
+      .filter(Boolean).length;
+    text(ctx, '3 locks · 4 clues · medals ' + roomMedals + '/12',
+      x + 96, y + 82, 11.5, '#cfe8dd', 'center');
+    addHotspot(x, y, 192, 88, 'roomcard', i + 1, name);
   });
-  // Medal wall with the count huge.
-  text(ctx, 'MEDAL WALL', 36, 388, 17, '#ffd98a', 'left', '800');
-  text(ctx, medalsEarned(state.medals) + '/96', 196, 388, 26, '#ffffff', 'left', '800');
+  // Medal wall: twelve feats, count huge.
+  text(ctx, 'MEDAL WALL — 12 FEATS A ROOM', 36, 356, 16, '#ffd98a', 'left', '800');
+  text(ctx, medalsEarned(state.medals) + '/144', 430, 356, 26, '#ffffff', 'left', '800');
   MEDAL_DEFS.forEach((medal, i) => {
-    const x = 36 + i * 152;
+    const x = 36 + (i % 6) * 204;
+    const y = 368 + Math.floor(i / 6) * 44;
     ctx.fillStyle = '#24524c';
-    rr(ctx, x, 404, 142, 54, 8); ctx.fill();
+    rr(ctx, x, y, 192, 38, 8); ctx.fill();
     ctx.strokeStyle = 'rgba(255,220,150,0.3)'; ctx.lineWidth = 1.5; ctx.stroke();
-    textFit(ctx, '✦ ' + medal.name.toUpperCase(), x + 71, 420, 132, 13, '#f7e3ae');
-    wrapLines(ctx, medal.test, 130, 11.5, '600', 2).forEach((line, li) => {
-      text(ctx, line, x + 71, 439 + li * 14, 11.5, '#cfe8dd', 'center', '600');
-    });
+    textFit(ctx, '✦ ' + medal.name.toUpperCase(), x + 96, y + 13, 182, 13, '#f7e3ae');
+    textFit(ctx, medal.test, x + 96, y + 29, 182, 11.5, '#cfe8dd');
   });
-  // Spice collection: 24 jars in a row, count stated big.
-  text(ctx, 'SPICE COLLECTION', 36, 480, 15, '#ffd98a', 'left', '800');
-  text(ctx, '24', 232, 480, 24, '#ffffff', 'left', '800');
+  // Spice collection: all 36 named, two rows of eighteen.
+  text(ctx, 'SPICE COLLECTION', 36, 472, 15, '#ffd98a', 'left', '800');
+  text(ctx, '36 NAMED SPICES', 240, 472, 20, '#ffffff', 'left', '800');
   SPICES.forEach((spice, i) => {
-    const x = 286 + i * 40;
+    const x = 36 + (i % 18) * 68;
+    const y = 484 + Math.floor(i / 18) * 30;
     ctx.fillStyle = spice.colour;
-    rr(ctx, x, 466, 33, 32, 5); ctx.fill();
+    rr(ctx, x, y, 62, 25, 5); ctx.fill();
     ctx.strokeStyle = 'rgba(255,246,221,0.5)'; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = '#b98a52';
-    ctx.fillRect(x + 6, 459, 21, 8);
+    ctx.fillStyle = 'rgba(20,10,24,0.38)';
+    rr(ctx, x, y, 62, 25, 5); ctx.fill();
+    textFit(ctx, spice.short, x + 31, y + 13, 58, 10.5, '#ffffff');
   });
-  // Mode cards.
+  // Six mode cards.
   MODES.forEach((mode, i) => {
-    const x = 36 + i * 306;
+    const x = 36 + i * 204;
     const active = state.mode.id === mode.id;
     ctx.fillStyle = active ? '#b5502a' : '#24524c';
-    rr(ctx, x, 510, 294, 76, 10); ctx.fill();
+    rr(ctx, x, 548, 192, 42, 9); ctx.fill();
     ctx.strokeStyle = active ? '#ffd98a' : 'rgba(255,220,150,0.3)';
     ctx.lineWidth = active ? 3.5 : 1.5; ctx.stroke();
-    text(ctx, (i + 1) + ' · ' + mode.name + ' x' + mode.mult,
-      x + 147, 533, 17, '#ffffff', 'center', '800');
-    wrapLines(ctx, mode.blurb, 272, 13.5, '600', 2).forEach((line, li) => {
-      text(ctx, line, x + 147, 557 + li * 17, 13.5, '#f7e3ae', 'center', '600');
-    });
-    addHotspot(x, 510, 294, 76, 'mode', mode.id, mode.name);
+    textFit(ctx, (i + 1) + ' · ' + mode.name + ' x' + mode.mult,
+      x + 96, 562, 182, 13.5, '#ffffff');
+    textFit(ctx, mode.blurb, x + 96, 579, 182, 10.5, '#f7e3ae');
+    addHotspot(x, 548, 192, 42, 'mode', mode.id, mode.name);
   });
 }
 
@@ -137,7 +142,7 @@ export function drawFinalePanel(ctx, state) {
   ctx.strokeStyle = '#e8a812'; ctx.lineWidth = 3.5; ctx.stroke();
   text(ctx, 'OUT BEFORE DAWN ✓', 590, 450, 36, '#f7e3ae', 'center', '800');
   text(ctx, '12 rooms · 36 locks · ' + state.cluesFound + '/48 clues · ' +
-    medalsEarned(state.medals) + '/96 medals', 590, 484, 18, '#cfe8dd', 'center');
+    medalsEarned(state.medals) + '/144 medals', 590, 484, 18, '#cfe8dd', 'center');
   text(ctx, 'FINAL SCORE ' + fmt(state.score), 590, 520, 32, '#ffffff', 'center', '800');
   text(ctx, 'best streak x' + state.bestStreak + ' · ' + state.mode.name +
     ' x' + state.mode.mult + ' · ' + state.inventory.length + ' treasures carried out',

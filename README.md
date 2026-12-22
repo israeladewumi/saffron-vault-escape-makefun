@@ -1,4 +1,4 @@
-# SAFFRON VAULT: every lock opens by scent, follow the spice trail past Auntie Bisi - 12 rooms, 36 chained locks, 48 clues, 96 medals, 24 spices, 4 modes
+# SAFFRON VAULT: every lock opens by scent, follow the spice trail past Auntie Bisi - 12 rooms, 36 chained locks, 48 clues, 144 medals, 36 spices, 6 modes
 
 ![make.fun competition](https://make.fun/badge/best-escape-room-game-20261221-1600.svg)
 ![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/israeladewumi/saffron-vault-escape-makefun/rank.svg)
@@ -25,13 +25,24 @@ a painting, a ledger desk, and a door held by three chained locks.
   dial through the painting's three-spice trail (lock 3)
 - **48 clues** — sack weights, ledger margins, painting labels
   and jar-lid inscriptions, four per room, hiding in plain sight
-- **96 medals** — eight measured feats per room (Swift Nose,
+- **144 medals** — twelve measured feats per room (Swift Nose,
   Unaided, True Trail, Light Touch, Plain Sight, Sharp Eye,
-  Hot Streak, Before Dawn) on the vault atlas
-- **24 spices** in the collection, from saffron and smoked paprika
-  to grains of paradise and alligator pepper
-- **4 modes**: Story Vault, Dawn Rush (90 seconds a room), Scent
-  Master (no hints, double penalties), Daily Vault (seeded daily)
+  Hot Streak, Before Dawn, Clean Hands, Keeper Unasked, Market
+  Bell, Heavy Pockets) on the vault atlas wall
+- **36 spices** in the collection, from saffron and smoked paprika
+  to grains of paradise, alligator pepper, suya spice and dawadawa,
+  every one named on the atlas and ringed on the scent dial
+- **6 modes**: Story Vault, Dawn Rush (90 seconds a room), Scent
+  Master (no hints, double penalties), Daily Vault (seeded daily),
+  Night Market (120 seconds, two hints), Keeper's Terms (75
+  seconds, no hints, x4 score)
+- A signature prop in every room — pepper mill, ledger stack,
+  brass scales, ice blocks, tea pots, wax seal press, counting
+  abacus, perfume bottles, market lanterns, cinnamon bundles,
+  export crates, dawn window — so the 12 rooms read as 12 places
+- A scent-dial close-up (click the dial's zoom plate or press Z):
+  lock 3 at reading size, next scent named huge, the three-scent
+  trail as a chain, and the wrong-scent risk priced in the open
 - Auntie Bisi herself: her eyes follow the lock you should work
   on, her speech bubble states the true next step, and clicking
   her (or pressing K) asks for a nudge — exact answers still cost
@@ -54,13 +65,15 @@ network: every file the game loads lives under `game/`.
 
 Controls: click jars, sacks, painting, drawer, keypad, dial, door
 and Auntie Bisi; keys 0-9 type the keypad code, K ask the keeper,
-H hint, A vault atlas, R restart, Tab+Enter plays without a mouse.
+H hint, A vault atlas, Z dial close-up, R restart, Tab+Enter
+plays without a mouse.
 
 ## Layout
 
 - `game/` — the static game (one job per file under `game/src/`:
   config, spices, rooms, medals, keeper, state, canvas-kit,
-  render-room, render-keeper, render-hud, input, audio, shots,
+  render-room, render-keeper, render-dial, render-hud, input,
+  audio, shots,
   selftest, main)
 - `screenshots/` — four 1280×720 renders of the game itself
 - `main.ts` — hands the entry in (copies `game/` + `screenshots/`,

@@ -35,6 +35,8 @@ export function newGame(modeId = 'story') {
     focus: 0,
     time: 0,
     keeperAsks: 0,
+    roomKeeperAsks: 0,
+    dialZoom: false,
     finished: false,
   };
   return state;
@@ -242,6 +244,7 @@ export function tryDoor(state) {
     hintsUsed: state.hintsUsed,
     wrongScents: state.wrongScents,
     keypadTries: state.keypadTries,
+    keeperAsks: state.roomKeeperAsks,
     timeLeft: state.mode.limit ? state.mode.limit - room.elapsed : 1,
   };
   const won = awardRoomMedals(state, room, stats);
@@ -267,8 +270,25 @@ export function tryDoor(state) {
   state.hintsUsed = 0;
   state.wrongScents = 0;
   state.keypadTries = 0;
+  state.roomKeeperAsks = 0;
+  state.dialZoom = false;
   state.message = 'Through the door into room ' + next + '/12 — ' + state.room.name + '. Three fresh locks.';
   return true;
+}
+
+// The scent-dial close-up: a real zoom on lock 3, opened from the
+// dial panel or the Z key. Wedges stay clickable inside it, so the
+// trail can be turned by name at reading size.
+export function toggleDialZoom(state, open) {
+  state.dialZoom = open === undefined ? !state.dialZoom : !!open;
+  if (state.dialZoom) {
+    const room = state.room;
+    state.message = room.locks[2].open
+      ? 'The scent dial, close up. Trail complete — every scent true.'
+      : 'The scent dial, close up. Next scent: ' +
+        room.trail[room.dialStep] + '. Wrong scent resets the trail.';
+  }
+  return state.dialZoom;
 }
 
 export function tick(state, dt) {

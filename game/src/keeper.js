@@ -71,6 +71,7 @@ const ASK_FLAVOUR = [
 
 export function askKeeper(state) {
   state.keeperAsks = (state.keeperAsks || 0) + 1;
+  state.roomKeeperAsks = (state.roomKeeperAsks || 0) + 1;
   const target = keeperGazeTarget(state);
   const nudges = {
     jars: 'Search the spice jars, one by one. The key is under a spice.',

@@ -2,8 +2,8 @@
 // wrong jar, key, drawer, wrong code, right code, wrong scent reset,
 // full trail, door, next room, hint, atlas counts — and reports.
 import { newGame, searchJar, examineSacks, examinePainting, openDrawer,
-  pressKeypad, turnDial, tryDoor, useHint } from './state.js';
-import { ROOM_NAMES, totalLocks, totalClues } from './rooms.js';
+  pressKeypad, turnDial, tryDoor, useHint, toggleDialZoom } from './state.js';
+import { ROOM_NAMES, ROOM_PROPS, totalLocks, totalClues } from './rooms.js';
 import { SPICES, dialLabel } from './spices.js';
 import { medalSlots } from './medals.js';
 import { MODES, WINGS, LOCK_POINTS, streakMult, nextLockValue } from './config.js';
@@ -42,9 +42,9 @@ export function runSelftest() {
   check('12 rooms', ROOM_NAMES.length === 12);
   check('36 locks', totalLocks() === 36);
   check('48 clues', totalClues() === 48);
-  check('96 medals', medalSlots() === 96);
-  check('24 spices', SPICES.length === 24);
-  check('4 modes', MODES.length === 4);
+  check('144 medals', medalSlots() === 144);
+  check('36 spices', SPICES.length === 36);
+  check('6 modes', MODES.length === 6);
   // The keeper watches the right lock and says the true next step.
   const fresh = newGame('story');
   check('keeper line at start', /brass key sleeps/.test(keeperLine(fresh)) &&
@@ -61,12 +61,29 @@ export function runSelftest() {
   // Every dial label is short, unique and printed from real data.
   const labels = SPICES.map(sp => dialLabel(sp.name));
   check('dial labels short + unique',
-    labels.every(l => l.length <= 9) && new Set(labels).size === 24);
+    labels.every(l => l.length <= 9) && new Set(labels).size === 36);
   // The amber plate prices the next lock exactly as it will pay.
   const priced = newGame('master');
   priced.streak = 20;
   check('score maths capped + exact',
     streakMult(21) === 8 && nextLockValue(priced) === LOCK_POINTS * 8 * 3);
+  // Twelve rooms, twelve signature props, all distinct.
+  check('12 distinct room props',
+    ROOM_PROPS.length === 12 &&
+    new Set(ROOM_PROPS.map(p => p.kind)).size === 12 &&
+    new Set(ROOM_PROPS.map(p => p.name)).size === 12);
+  // The dial close-up opens, names the next scent, and closes.
+  const zoomed = newGame('story');
+  toggleDialZoom(zoomed, true);
+  check('dial close-up opens + closes',
+    zoomed.dialZoom && /Next scent/.test(zoomed.message) &&
+    toggleDialZoom(zoomed, false) === false);
+  // The two new modes carry their own clock, hints and multiplier.
+  const terms = newGame('terms');
+  const night = newGame('night');
+  check('new modes playable',
+    terms.mode.mult === 4 && terms.hintsLeft === 0 && terms.mode.limit === 75 &&
+    night.mode.mult === 2 && night.hintsLeft === 2 && night.mode.limit === 120);
   // Full playthrough of all 12 rooms.
   const full = newGame('dawn');
   let guard = 0;

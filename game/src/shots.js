@@ -58,11 +58,12 @@ export function stageShot(state, shot) {
     state.room.elapsed = 214;
     state.streak = 6;
     state.bestStreak = 9;
-    trimMedals(state, 41);
+    trimMedals(state, 62);
     state.message = 'Two locks open. The dial holds ' + state.room.trail[0] +
       ' → ' + state.room.trail[1] + ' — one scent left: ' + state.room.trail[2] + '.';
   } else if (shot === 'dial') {
-    // Room 5, crank fitted, trail read, keypad half-typed.
+    // Room 5 in the dial close-up: crank fitted, first scent true,
+    // next scent named huge, trail chain and risk priced.
     playToRoom(state, 5);
     const room = state.room;
     searchJar(state, room.keyJar);
@@ -74,9 +75,10 @@ export function stageShot(state, shot) {
     turnDial(state, room.trail[0]);
     state.room.elapsed = 167;
     state.streak = 4;
-    trimMedals(state, 23);
-    state.message = 'Crank fitted, first scent true. Keypad holds ' +
-      room.code.slice(0, 2) + '·· — the sacks remember the rest.';
+    trimMedals(state, 35);
+    state.dialZoom = true;
+    state.message = 'Dial close-up: first scent true, next is ' +
+      room.trail[1] + '. Wrong scent resets the trail.';
   } else if (shot === 'atlas') {
     playToRoom(state, 9);
     solveRoom(state, { extraJars: 2, dialSteps: 1 });
@@ -84,7 +86,7 @@ export function stageShot(state, shot) {
     state.room.elapsed = 214;
     state.streak = 5;
     state.bestStreak = 9;
-    trimMedals(state, 41);
+    trimMedals(state, 62);
     state.message = 'Eight rooms escaped, the saffron wing ahead. Medals, spices and modes on one wall.';
   } else if (shot === 'finale') {
     // The finished run: dawn door open, keeper celebrating, panel low.
@@ -94,7 +96,7 @@ export function stageShot(state, shot) {
     tryDoor(state);
     state.streak = 8;
     state.bestStreak = 11;
-    trimMedals(state, 67);
+    trimMedals(state, 101);
   }
   return state;
 }

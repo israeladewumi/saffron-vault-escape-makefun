@@ -32,7 +32,7 @@ try {
       'http://localhost:' + port + '/?shot=' + scene,
     ], { stdio: 'pipe', timeout: 60000 });
     const jpg = join(root, 'screenshots', file);
-    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', png, '-q:v', '5', jpg]);
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', png, '-q:v', '6', jpg]);
     console.log(file, statSync(jpg).size, 'bytes');
   }
 } finally {

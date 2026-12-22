@@ -1,4 +1,4 @@
-// The 24-spice collection: every jar on the shelves is one of these,
+// The 36-spice collection: every jar on the shelves is one of these,
 // and the scent dial is ringed with eight of them at a time. Each
 // spice carries a short dial label, printed on the dial face itself,
 // so the trail is read by name and never by colour alone.
@@ -27,6 +27,18 @@ export const SPICES = [
   { name: 'Mustard Seed', short: 'MUSTARD', colour: '#c9a83a', note: 'hot seed' },
   { name: 'Coriander', short: 'CORIANDER', colour: '#b89a5a', note: 'lemon seed' },
   { name: 'Bird Chilli', short: 'CHILLI', colour: '#c41e1e', note: 'clean fire' },
+  { name: 'Ground Ginger', short: 'GINGER', colour: '#d9b878', note: 'warm bite' },
+  { name: 'Tamarind', short: 'TAMARIND', colour: '#6e3a26', note: 'sour dark' },
+  { name: 'Fennel Seed', short: 'FENNEL', colour: '#8aa85a', note: 'sweet anise' },
+  { name: 'Sumac', short: 'SUMAC', colour: '#8a2e3e', note: 'lemon red' },
+  { name: 'Harissa', short: 'HARISSA', colour: '#a83a1e', note: 'smoked chilli' },
+  { name: 'Berbere', short: 'BERBERE', colour: '#96422a', note: 'slow fire' },
+  { name: 'Suya Spice', short: 'SUYA', colour: '#b87a3a', note: 'peanut heat' },
+  { name: 'Dawadawa', short: 'DAWADAWA', colour: '#5e4a2e', note: 'deep savoury' },
+  { name: 'Sesame Seed', short: 'SESAME', colour: '#e6d9b8', note: 'toasted nut' },
+  { name: 'Cocoa Nib', short: 'CACAO', colour: '#4a3226', note: 'bitter dark' },
+  { name: 'Coffee Bean', short: 'COFFEE', colour: '#3e2a1e', note: 'roasted' },
+  { name: 'Smoked Salt', short: 'SALT', colour: '#e8e2d4', note: 'sea smoke' },
 ];
 
 export function spiceByName(name) {

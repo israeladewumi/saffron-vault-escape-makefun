@@ -9,7 +9,7 @@ export const HOOK = 'EVERY LOCK OPENS BY SCENT — FOLLOW THE SPICE TRAIL, WRONG
 export const ROOM_COUNT = 12;
 export const LOCKS_PER_ROOM = 3;
 export const CLUES_PER_ROOM = 4;
-export const MEDALS_PER_ROOM = 8;
+export const MEDALS_PER_ROOM = 12;
 export const LOCK_POINTS = 25000;
 export const CLUE_POINTS = 5000;
 export const KEY_POINTS = 12000;
@@ -24,6 +24,8 @@ export const MODES = [
   { id: 'dawn', name: 'DAWN RUSH', blurb: 'escape before market opens: 90s a room', mult: 2, hints: 3, limit: 90 },
   { id: 'master', name: 'SCENT MASTER', blurb: 'no hints, wrong jars cost double', mult: 3, hints: 0, limit: 0 },
   { id: 'daily', name: 'DAILY VAULT', blurb: 'one seeded vault a day, same for everyone', mult: 2, hints: 5, limit: 150 },
+  { id: 'night', name: 'NIGHT MARKET', blurb: 'stalls shut at midnight: 120s a room', mult: 2, hints: 2, limit: 120 },
+  { id: 'terms', name: "KEEPER'S TERMS", blurb: 'Bisi sets the terms: 75s, no hints', mult: 4, hints: 0, limit: 75 },
 ];
 
 // One entry per wing of three rooms. `arch` shapes the door and shelf

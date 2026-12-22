@@ -11,6 +11,28 @@ export const ROOM_NAMES = [
   'Cinnamon Loft', 'The Export Vault', 'The Dawn Door',
 ];
 
+// One signature prop per room, drawn big on the floor and named on
+// the atlas card, so all 12 rooms read as different places — not
+// one layout recoloured by wing.
+export const ROOM_PROPS = [
+  { kind: 'mill', name: 'PEPPER MILL' },
+  { kind: 'ledgers', name: 'LEDGER STACK' },
+  { kind: 'scales', name: 'BRASS SCALES' },
+  { kind: 'ice', name: 'ICE BLOCKS' },
+  { kind: 'teapot', name: 'TEA POTS' },
+  { kind: 'seals', name: 'WAX SEAL PRESS' },
+  { kind: 'abacus', name: 'COUNTING ABACUS' },
+  { kind: 'perfume', name: 'PERFUME BOTTLES' },
+  { kind: 'lanterns', name: 'MARKET LANTERNS' },
+  { kind: 'bundles', name: 'CINNAMON BUNDLES' },
+  { kind: 'export', name: 'EXPORT CRATES' },
+  { kind: 'sunrise', name: 'DAWN WINDOW' },
+];
+
+export function propForRoom(room) {
+  return ROOM_PROPS[(room - 1) % ROOM_PROPS.length];
+}
+
 export const CLUE_KINDS = [
   'sack weights in plain sight', 'ledger margin note', 'painting label',
   'jar lid inscription', 'rug corner motif', 'lamp shade tally',
@@ -49,6 +71,7 @@ export function buildRoom(room, seedSalt = 0) {
     room,
     name: ROOM_NAMES[room - 1],
     wing: wingForRoom(room),
+    prop: propForRoom(room),
     code: codeDigits.join(''),
     codeDigits,
     trail,
