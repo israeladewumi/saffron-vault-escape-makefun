@@ -61,7 +61,6 @@ export function stageShot(state, shot) {
     trimMedals(state, 41);
     state.message = 'Two locks open. The dial holds ' + state.room.trail[0] +
       ' → ' + state.room.trail[1] + ' — one scent left: ' + state.room.trail[2] + '.';
-    state.lastGain = 'SCENT 2/3 · ' + state.room.trail[1].toUpperCase() + '  +4,000';
   } else if (shot === 'dial') {
     // Room 5, crank fitted, trail read, keypad half-typed.
     playToRoom(state, 5);
@@ -78,23 +77,24 @@ export function stageShot(state, shot) {
     trimMedals(state, 23);
     state.message = 'Crank fitted, first scent true. Keypad holds ' +
       room.code.slice(0, 2) + '·· — the sacks remember the rest.';
-    state.lastGain = 'LOCK 1 OPEN x STREAK 3  +12,000';
   } else if (shot === 'atlas') {
     playToRoom(state, 9);
     solveRoom(state, { extraJars: 2, dialSteps: 1 });
     state.screen = 'atlas';
     state.room.elapsed = 214;
+    state.streak = 5;
+    state.bestStreak = 9;
     trimMedals(state, 41);
     state.message = 'Eight rooms escaped, the saffron wing ahead. Medals, spices and modes on one wall.';
   } else if (shot === 'finale') {
+    // The finished run: dawn door open, keeper celebrating, panel low.
     playToRoom(state, 12);
     solveRoom(state, { extraJars: 2 });
     state.room.elapsed = 188;
+    tryDoor(state);
     state.streak = 8;
     state.bestStreak = 11;
     trimMedals(state, 67);
-    state.message = 'All three locks open on the Dawn Door. Market light spills in — click the door.';
-    state.lastGain = 'LOCK 3 OPEN x STREAK 8  +12,000';
   }
   return state;
 }

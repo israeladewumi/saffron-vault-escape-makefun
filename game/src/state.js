@@ -1,7 +1,10 @@
 // Game state and the chained-lock rules. Every lock depends on the
 // one before it: key -> drawer -> crank -> dial; sacks -> keypad code;
 // painting -> scent trail. Nothing here touches the canvas.
-import { MODES, LOCK_POINTS, CLUE_POINTS, HINT_COST, WRONG_COST, ROOM_COUNT } from './config.js';
+import {
+  MODES, LOCK_POINTS, CLUE_POINTS, KEY_POINTS, SCENT_POINTS,
+  ESCAPE_POINTS, HINT_COST, WRONG_COST, ROOM_COUNT, streakMult,
+} from './config.js';
 import { buildRoom, ITEM_KINDS } from './rooms.js';
 import { emptyMedals, awardRoomMedals } from './medals.js';
 
@@ -31,6 +34,7 @@ export function newGame(modeId = 'story') {
     lastGain: '',
     focus: 0,
     time: 0,
+    keeperAsks: 0,
     finished: false,
   };
   return state;
@@ -46,6 +50,18 @@ function gain(state, points, why) {
   state.score += total;
   state.best = Math.max(state.best, state.score);
   state.lastGain = why + '  +' + total.toLocaleString('en-GB');
+  return total;
+}
+
+// A lock pays what the amber plate promises: 25,000 x streak (max
+// x8) x mode. The streak is read after it increments for this lock.
+function gainLock(state, lockNumber) {
+  const mult = streakMult(state.streak);
+  const total = LOCK_POINTS * mult * state.mode.mult;
+  state.score += total;
+  state.best = Math.max(state.best, state.score);
+  state.lastGain = 'LOCK ' + lockNumber + ' OPEN x' + mult +
+    '  +' + total.toLocaleString('en-GB');
   return total;
 }
 
@@ -70,7 +86,7 @@ export function searchJar(state, index) {
     state.inventory.push({ name: 'Brass Key', icon: 'key' });
     state.streak++;
     state.bestStreak = Math.max(state.bestStreak, state.streak);
-    gain(state, 6000, 'BRASS KEY IN THE ' + jar.spice.toUpperCase());
+    gain(state, KEY_POINTS, 'BRASS KEY IN THE ' + jar.spice.toUpperCase());
     state.message = 'Under the ' + jar.spice + ' — a brass key. It fits the drawer under the ledger desk.';
   } else {
     room.wrongJars++;
@@ -127,7 +143,7 @@ export function openDrawer(state) {
   if (!state.inventory.some(i => i.name === 'Ledger Note')) {
     state.inventory.push({ name: 'Ledger Note', icon: 'note' });
   }
-  gain(state, LOCK_POINTS, 'LOCK 1 OPEN x STREAK ' + state.streak);
+  gainLock(state, 1);
   state.message = 'The drawer slides open: a dial crank and a ledger note. Fit the crank to the scent dial.';
 }
 
@@ -144,7 +160,7 @@ export function pressKeypad(state, digit) {
       state.locksOpened++;
       state.streak++;
       state.bestStreak = Math.max(state.bestStreak, state.streak);
-      gain(state, LOCK_POINTS, 'LOCK 2 OPEN x STREAK ' + state.streak);
+      gainLock(state, 2);
       state.message = 'Keypad chirps green. Lock 2 open — the sack weights were the code all along.';
     } else {
       state.streak = 0;
@@ -181,10 +197,10 @@ export function turnDial(state, spiceName) {
     if (room.dialStep >= 3) {
       room.locks[2].open = true;
       state.locksOpened++;
-      gain(state, LOCK_POINTS, 'LOCK 3 OPEN x STREAK ' + state.streak);
+      gainLock(state, 3);
       state.message = 'The dial sighs, tumblers fall. All three locks open — the door is yours.';
     } else {
-      gain(state, 4000, 'SCENT ' + room.dialStep + '/3 · ' + spiceName.toUpperCase());
+      gain(state, SCENT_POINTS, 'SCENT ' + room.dialStep + '/3 · ' + spiceName.toUpperCase());
       state.message = spiceName + ' — the trail holds. ' + (3 - room.dialStep) + ' scent(s) to go.';
     }
   } else {
@@ -220,8 +236,8 @@ export function tryDoor(state) {
       room.locks.filter(l => !l.open).map(l => l.name).join(' and ') + ' still shut.';
     return false;
   }
-  const timeBonus = Math.max(0, 300 - Math.floor(room.elapsed)) * 100;
-  gain(state, 20000 + timeBonus, 'ROOM ' + room.room + ' ESCAPED + TIME BONUS');
+  const timeBonus = Math.max(0, 300 - Math.floor(room.elapsed)) * 250;
+  gain(state, ESCAPE_POINTS + timeBonus, 'ROOM ' + room.room + ' ESCAPED + TIME BONUS');
   const stats = {
     hintsUsed: state.hintsUsed,
     wrongScents: state.wrongScents,
@@ -262,7 +278,7 @@ export function tick(state, dt) {
     if (state.mode.limit && state.room.elapsed > state.mode.limit) {
       state.room.elapsed = 0;
       state.streak = 0;
-      state.score = Math.max(0, state.score - 10000);
+      state.score = Math.max(0, state.score - 20000);
       state.message = 'The market bell rings — the room resets its clock. Dawn waits for no one.';
     }
   }

@@ -1,32 +1,27 @@
-// Painting one room in a single frame: spice shelves, the clue sacks
-// in plain sight, the ledger desk drawer, the three-lock door, the
-// keypad and the scent dial — all clickable, all labelled.
+// Painting one room in a single frame: spice shelves, the painting
+// that whispers the trail, the vault rules, clue sacks in plain
+// sight, the ledger desk drawer, Auntie Bisi guarding the three-lock
+// door, the keypad and the named scent dial — all clickable, all
+// labelled, one room filling the frame. Each wing rebuilds the room
+// geometry: arch shape, wall motif, floor pattern and painting scene.
 import { W, HOOK, fmt, clockText, rng } from './config.js';
-import { spiceByName } from './spices.js';
+import { spiceByName, dialLabel } from './spices.js';
 import { medalsEarned } from './medals.js';
+import { rr, text, addHotspot, groundShadow } from './canvas-kit.js';
+import { drawGuardian, drawSpeechBubble } from './render-keeper.js';
 
-export const hotspots = [];
-export function addHotspot(x, y, w, h, action, arg, label) {
-  hotspots.push({ x, y, w, h, action, arg, label });
-}
-export function clearHotspots() { hotspots.length = 0; }
+export { hotspots, addHotspot, clearHotspots, rr, text } from './canvas-kit.js';
 
-export function rr(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-export function text(ctx, str, x, y, size, colour, align = 'left', weight = '700') {
-  ctx.font = weight + ' ' + size + 'px Georgia, "Times New Roman", serif';
-  ctx.fillStyle = colour;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'middle';
-  ctx.fillText(str, x, y);
+// Centred text that shrinks to fit its plate instead of spilling.
+export function textFit(ctx, str, cx, y, maxWidth, size, colour, weight = '800') {
+  let s = size;
+  ctx.font = weight + ' ' + s + 'px Georgia, "Times New Roman", serif';
+  while (ctx.measureText(str).width > maxWidth && s > 9) {
+    s -= 0.5;
+    ctx.font = weight + ' ' + s + 'px Georgia, "Times New Roman", serif';
+  }
+  text(ctx, str, cx, y, s, colour, 'center', weight);
+  return s;
 }
 
 export function drawHud(ctx, state) {
@@ -34,263 +29,591 @@ export function drawHud(ctx, state) {
   ctx.fillRect(0, 0, W, 58);
   ctx.fillStyle = '#e8a812';
   ctx.fillRect(0, 58, W, 3);
-  text(ctx, 'SAFFRON VAULT', 24, 30, 27, '#f7e3ae');
-  text(ctx, 'ROOM ' + state.room.room + '/12 · ' + state.room.name.toUpperCase(), 300, 30, 16, '#cfe8dd');
-  text(ctx, 'SCORE ' + fmt(state.score), 760, 30, 24, '#ffffff');
-  text(ctx, 'STREAK x' + state.streak, 985, 20, 15, '#ffd98a');
-  text(ctx, 'MEDALS ' + medalsEarned(state.medals) + '/96', 985, 42, 15, '#cfe8dd');
+  text(ctx, 'SAFFRON VAULT', 22, 30, 28, '#f7e3ae', 'left', '800');
+  const open = state.room.locks.filter(l => l.open).length;
+  text(ctx, 'ROOM ' + state.room.room + '/12 · ' + state.room.name.toUpperCase(),
+    316, 21, 17, '#ffffff', 'left', '800');
+  text(ctx, state.room.wing.name + ' · LOCKS ' + open + '/3 · CLUES ' +
+    state.cluesFound + '/48', 316, 44, 13.5, '#cfe8dd');
+  // The score, huge: it is the first number the eye should land on.
+  text(ctx, 'SCORE', 1008, 17, 12, '#ffd98a', 'right', '800');
+  text(ctx, fmt(state.score), 1008, 41, 31, '#ffffff', 'right', '800');
+  text(ctx, 'STREAK x' + state.streak, 1026, 20, 15, '#ffd98a', 'left', '800');
+  text(ctx, 'MEDALS ' + medalsEarned(state.medals) + '/96', 1026, 42, 15, '#cfe8dd', 'left', '800');
   const limit = state.mode.limit;
   const t = limit ? clockText(limit - state.room.elapsed) + ' LEFT' : clockText(state.room.elapsed);
-  text(ctx, t, 1252, 20, 17, '#ffffff', 'right');
-  text(ctx, state.mode.name + ' x' + state.mode.mult, 1252, 42, 13, '#ffd98a', 'right');
-  // The one rule, printed on every frame.
+  text(ctx, t, 1258, 20, 17, '#ffffff', 'right', '800');
+  text(ctx, state.mode.name + ' x' + state.mode.mult, 1258, 42, 13, '#ffd98a', 'right', '800');
+  // The one rule, printed on every frame on an amber plate.
   ctx.fillStyle = '#e8a812';
   ctx.fillRect(0, 61, W, 27);
-  text(ctx, HOOK, W / 2, 75, 16, '#3a2405', 'center', '800');
+  text(ctx, HOOK, W / 2, 75, 17.5, '#3a2405', 'center', '800');
 }
 
-function drawWall(ctx, state) {
-  const wing = state.room.wing;
-  ctx.fillStyle = wing.wall;
-  ctx.fillRect(0, 88, W, 382);
-  // Stencilled diamond motif across the plaster.
-  ctx.fillStyle = 'rgba(150,90,40,0.16)';
-  for (let x = 30; x < W; x += 64) {
-    for (let y = 112; y < 360; y += 56) {
-      ctx.save();
-      ctx.translate(x + ((y / 56) % 2) * 32, y);
-      ctx.rotate(Math.PI / 4);
-      ctx.fillRect(-7, -7, 14, 14);
-      ctx.restore();
+function drawMotif(ctx, motif, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (motif === 'diamond') {
+    ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-8, -8, 16, 16);
+  } else if (motif === 'leaf') {
+    ctx.beginPath();
+    ctx.moveTo(0, -13);
+    ctx.quadraticCurveTo(11, 0, 0, 13);
+    ctx.quadraticCurveTo(-11, 0, 0, -13);
+    ctx.fill();
+  } else if (motif === 'star') {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 6 : 14;
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.arc(0, 0, 12, Math.PI * 0.35, Math.PI * 1.65); ctx.fill();
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath(); ctx.arc(6, -3, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawFloor(ctx, wing) {
+  ctx.fillStyle = wing.floor;
+  ctx.fillRect(0, 500, W, 96);
+  ctx.strokeStyle = 'rgba(50,26,10,0.4)';
+  ctx.lineWidth = 2;
+  if (wing.floorStyle === 'planks') {
+    for (let i = -6; i <= 14; i++) {
+      ctx.beginPath();
+      ctx.moveTo(640 + i * 46, 500);
+      ctx.lineTo(640 + i * 108, 596);
+      ctx.stroke();
+    }
+    for (const y of [524, 556]) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+  } else if (wing.floorStyle === 'checker') {
+    for (let row = 0; row < 3; row++) {
+      const y = 500 + row * 32;
+      for (let col = 0; col < 16; col++) {
+        if ((row + col) % 2 === 0) {
+          ctx.fillStyle = 'rgba(255,240,210,0.22)';
+          ctx.fillRect(col * 80 + (row % 2) * 40 - 40, y, 80, 32);
+        }
+      }
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+  } else if (wing.floorStyle === 'tiles') {
+    for (let x = 0; x <= W; x += 64) {
+      ctx.beginPath(); ctx.moveTo(x, 500); ctx.lineTo(x - 30, 596); ctx.stroke();
+    }
+    for (const y of [532, 564]) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(232,168,18,0.35)';
+    for (let x = 32; x < W; x += 128) {
+      ctx.save(); ctx.translate(x, 548); ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-7, -7, 14, 14); ctx.restore();
+    }
+  } else {
+    for (let x = -40; x < W + 40; x += 56) {
+      ctx.beginPath(); ctx.moveTo(x, 596); ctx.lineTo(x + 48, 500); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 48, 596); ctx.lineTo(x, 500); ctx.stroke();
     }
   }
-  // Teal tile wainscot.
-  ctx.fillStyle = wing.tile;
-  ctx.fillRect(0, 386, W, 84);
-  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-  ctx.lineWidth = 2;
-  for (let x = 0; x <= W; x += 42) {
-    ctx.beginPath(); ctx.moveTo(x, 386); ctx.lineTo(x, 470); ctx.stroke();
-  }
-  ctx.beginPath(); ctx.moveTo(0, 428); ctx.lineTo(W, 428); ctx.stroke();
-  ctx.fillStyle = wing.trim;
-  ctx.fillRect(0, 380, W, 8);
-  // Terracotta floor with perspective boards.
-  ctx.fillStyle = wing.floor;
-  ctx.fillRect(0, 470, W, 126);
-  ctx.strokeStyle = 'rgba(60,30,10,0.35)';
-  for (let i = -6; i <= 14; i++) {
-    ctx.beginPath();
-    ctx.moveTo(640 + i * 46, 470);
-    ctx.lineTo(640 + i * 110, 596);
-    ctx.stroke();
-  }
-  for (const y of [492, 522, 560]) {
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-  }
-  // Patterned rug.
+  // Patterned rug the keeper stands on, footprints crossing it.
   ctx.fillStyle = '#8a2e3e';
   ctx.beginPath();
-  ctx.moveTo(430, 596); ctx.lineTo(520, 486); ctx.lineTo(820, 486); ctx.lineTo(910, 596);
+  ctx.moveTo(372, 596); ctx.lineTo(462, 506); ctx.lineTo(858, 506); ctx.lineTo(948, 596);
   ctx.closePath(); ctx.fill();
   ctx.strokeStyle = '#e8a812'; ctx.lineWidth = 4; ctx.stroke();
-  ctx.fillStyle = 'rgba(232,168,18,0.5)';
+  ctx.strokeStyle = 'rgba(255,233,168,0.55)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(396, 588); ctx.lineTo(478, 514); ctx.lineTo(842, 514); ctx.lineTo(924, 588);
+  ctx.closePath(); ctx.stroke();
+  ctx.fillStyle = 'rgba(232,168,18,0.55)';
   for (let i = 0; i < 7; i++) {
     ctx.save();
-    ctx.translate(520 + i * 52, 540);
+    ctx.translate(512 + i * 52, 552);
     ctx.rotate(Math.PI / 4);
     ctx.fillRect(-11, -11, 22, 22);
     ctx.restore();
   }
-  // Hanging brass lamps.
-  for (const lx of [210, 640, 1130]) {
+}
+
+function drawWall(ctx, state) {
+  const wing = state.room.wing;
+  const grad = ctx.createLinearGradient(0, 88, 0, 404);
+  grad.addColorStop(0, wing.wallDark);
+  grad.addColorStop(0.35, wing.wall);
+  grad.addColorStop(1, wing.wall);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 88, W, 316);
+  // Stencilled wing motif across the plaster.
+  ctx.fillStyle = 'rgba(120,70,30,0.18)';
+  for (let x = 34; x < W; x += 68) {
+    for (let y = 118; y < 386; y += 58) {
+      drawMotif(ctx, wing.motif, x + ((y / 58) % 2) * 34, y);
+    }
+  }
+  // Ceiling shadow under the hook plate: night presses in.
+  const shade = ctx.createLinearGradient(0, 88, 0, 150);
+  shade.addColorStop(0, 'rgba(30,18,40,0.4)');
+  shade.addColorStop(1, 'rgba(30,18,40,0)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 88, W, 62);
+  // Tile wainscot with a trim rail.
+  ctx.fillStyle = wing.tile;
+  ctx.fillRect(0, 404, W, 96);
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 2;
+  for (let x = 0; x <= W; x += 46) {
+    ctx.beginPath(); ctx.moveTo(x, 404); ctx.lineTo(x, 500); ctx.stroke();
+  }
+  for (const y of [436, 468]) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,233,168,0.3)';
+  for (let x = 23; x < W; x += 184) ctx.fillRect(x - 8, 444, 16, 16);
+  ctx.fillStyle = wing.trim;
+  ctx.fillRect(0, 396, W, 9);
+  drawFloor(ctx, wing);
+  // Hanging brass lamps, warm pools against the night wall.
+  for (const lx of [200, 640, 1120]) {
     ctx.strokeStyle = '#5a4020'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(lx, 88); ctx.lineTo(lx, 128); ctx.stroke();
-    const glow = ctx.createRadialGradient(lx, 152, 4, lx, 152, 90);
-    glow.addColorStop(0, 'rgba(255,205,90,0.55)');
+    ctx.beginPath(); ctx.moveTo(lx, 88); ctx.lineTo(lx, 122); ctx.stroke();
+    const glow = ctx.createRadialGradient(lx, 146, 4, lx, 146, 104);
+    glow.addColorStop(0, 'rgba(255,205,90,0.5)');
     glow.addColorStop(1, 'rgba(255,205,90,0)');
     ctx.fillStyle = glow;
-    ctx.beginPath(); ctx.arc(lx, 152, 90, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(lx, 146, 104, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#c9973a';
     ctx.beginPath();
-    ctx.moveTo(lx - 30, 152); ctx.lineTo(lx + 30, 152); ctx.lineTo(lx + 12, 126); ctx.lineTo(lx - 12, 126);
+    ctx.moveTo(lx - 32, 146); ctx.lineTo(lx + 32, 146);
+    ctx.lineTo(lx + 13, 120); ctx.lineTo(lx - 13, 120);
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#ffe9a8';
-    ctx.beginPath(); ctx.arc(lx, 156, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(lx, 150, 9, 0, Math.PI * 2); ctx.fill();
   }
-  text(ctx, state.room.wing.name, 24, 104, 13, 'rgba(90,50,20,0.75)');
 }
 
 function drawJar(ctx, x, y, jar, index, state) {
   const spice = spiceByName(jar.spice);
-  // Glass body and spice fill.
-  ctx.fillStyle = 'rgba(240,248,245,0.85)';
-  rr(ctx, x, y, 62, 76, 9); ctx.fill();
+  groundShadow(ctx, x + 33, y + 86, 30, 5, 0.25);
+  ctx.fillStyle = 'rgba(240,248,245,0.88)';
+  rr(ctx, x, y, 66, 84, 10); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,60,30,0.45)'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.fillStyle = spice.colour;
-  rr(ctx, x + 5, y + (jar.searched ? 40 : 26), 52, jar.searched ? 31 : 45, 6); ctx.fill();
-  // Grain speckle so jars read as filled, not flat.
+  rr(ctx, x + 5, y + (jar.searched ? 46 : 28), 56, jar.searched ? 33 : 51, 7); ctx.fill();
   const rand = rng(index * 131 + state.room.room * 17);
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  for (let i = 0; i < 16; i++) {
-    ctx.fillRect(x + 8 + rand() * 46, y + 30 + rand() * 38, 3, 3);
+  for (let i = 0; i < 18; i++) {
+    ctx.fillRect(x + 8 + rand() * 50, y + 32 + rand() * 44, 3, 3);
   }
-  // Cork lid and paper label.
   ctx.fillStyle = '#b98a52';
-  rr(ctx, x + 8, y - 9, 46, 13, 4); ctx.fill();
+  rr(ctx, x + 9, y - 10, 48, 14, 4); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,60,30,0.5)'; ctx.stroke();
+  // Paper label with the spice name big enough to read at a glance.
   ctx.fillStyle = '#fff6dd';
-  rr(ctx, x + 6, y + 34, 50, 26, 3); ctx.fill();
-  ctx.strokeStyle = 'rgba(120,80,30,0.5)'; ctx.lineWidth = 1; ctx.stroke();
-  const words = jar.spice.split(' ');
-  const labelSize = words[0].length > 8 ? 8 : 10;
-  text(ctx, words[0].toUpperCase(), x + 31, y + 43, labelSize, '#5a3a14', 'center', '800');
-  text(ctx, (words[1] || '').toUpperCase(), x + 31, y + 55, 9, '#5a3a14', 'center', '800');
+  rr(ctx, x + 5, y + 36, 56, 34, 3); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,80,30,0.55)'; ctx.lineWidth = 1; ctx.stroke();
+  const labelSize = spice.short.length > 7 ? 10 : 12;
+  text(ctx, spice.short, x + 33, y + 48, labelSize, '#5a3a14', 'center', '800');
+  text(ctx, spice.note, x + 33, y + 62, 8.5, '#8a6a38', 'center', '600');
   if (jar.searched) {
-    ctx.strokeStyle = 'rgba(60,40,20,0.65)'; ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(60,40,20,0.65)'; ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.moveTo(x + 8, y + 8); ctx.lineTo(x + 54, y + 68);
-    ctx.moveTo(x + 54, y + 8); ctx.lineTo(x + 8, y + 68);
+    ctx.moveTo(x + 9, y + 9); ctx.lineTo(x + 57, y + 75);
+    ctx.moveTo(x + 57, y + 9); ctx.lineTo(x + 9, y + 75);
     ctx.stroke();
   }
   if (!jar.searched && index === state.room.keyJar && state.hintsUsed > 0) {
-    text(ctx, '✦', x + 56, y + 4, 18, '#e8a812', 'center');
+    text(ctx, '✦', x + 60, y + 2, 20, '#e8a812', 'center', '800');
   }
-  addHotspot(x, y - 10, 62, 88, 'jar', index, 'Search the ' + jar.spice + ' jar');
+  addHotspot(x, y - 11, 66, 97, 'jar', index, 'Search the ' + jar.spice + ' jar');
 }
 
 function drawShelves(ctx, state) {
-  ctx.fillStyle = '#6e4525';
-  rr(ctx, 24, 118, 356, 352, 8); ctx.fill();
+  const wing = state.room.wing;
+  groundShadow(ctx, 182, 500, 170, 9, 0.3);
+  ctx.fillStyle = '#5e3d20';
+  rr(ctx, 16, 100, 332, 396, 9); ctx.fill();
   ctx.fillStyle = '#7d5230';
-  rr(ctx, 34, 128, 336, 332, 6); ctx.fill();
-  text(ctx, 'SPICE SHELF — CLICK JARS TO SEARCH', 202, 142, 13, '#f7e3ae', 'center', '800');
-  for (let shelf = 0; shelf < 3; shelf++) {
-    const y = 168 + shelf * 102;
-    for (let col = 0; col < 4; col++) {
-      drawJar(ctx, 52 + col * 84, y, state.room.jars[shelf * 4 + col], shelf * 4 + col, state);
-    }
-    ctx.fillStyle = '#5a3a1e';
-    ctx.fillRect(40, y + 78, 328, 10);
+  rr(ctx, 26, 110, 312, 376, 7); ctx.fill();
+  // Sign plate in the wing's own arch shape.
+  ctx.fillStyle = wing.trim;
+  ctx.beginPath();
+  if (wing.arch === 'pointed') {
+    ctx.moveTo(52, 148); ctx.lineTo(52, 128);
+    ctx.quadraticCurveTo(182, 92, 312, 128);
+    ctx.lineTo(312, 148);
+  } else if (wing.arch === 'horseshoe') {
+    ctx.moveTo(46, 148);
+    ctx.ellipse(182, 148, 136, 46, 0, Math.PI, 0);
+    ctx.lineTo(318, 148);
+  } else if (wing.arch === 'round') {
+    ctx.moveTo(60, 148);
+    ctx.ellipse(182, 148, 122, 40, 0, Math.PI, 0);
+    ctx.lineTo(304, 148);
+  } else {
+    ctx.moveTo(52, 148); ctx.lineTo(52, 108); ctx.lineTo(312, 108); ctx.lineTo(312, 148);
   }
-  addHotspot(24, 118, 356, 26, 'lid', null, 'Read the jar lid inscriptions');
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(40,20,8,0.45)'; ctx.lineWidth = 2; ctx.stroke();
+  text(ctx, wing.name + ' · SPICE SHELF', 182, 128, 15, '#fff6dd', 'center', '800');
+  text(ctx, 'CLICK JARS TO SEARCH · SEARCHED ' + state.room.jarsOpened + '/12',
+    182, 143, 11, '#f7e3ae', 'center', '800');
+  for (let shelf = 0; shelf < 3; shelf++) {
+    const y = 156 + shelf * 114;
+    for (let col = 0; col < 4; col++) {
+      drawJar(ctx, 34 + col * 77, y, state.room.jars[shelf * 4 + col], shelf * 4 + col, state);
+    }
+    ctx.fillStyle = '#4a3016';
+    ctx.fillRect(30, y + 86, 304, 11);
+    ctx.fillStyle = 'rgba(255,220,150,0.25)';
+    ctx.fillRect(30, y + 86, 304, 3);
+  }
+  addHotspot(16, 100, 332, 48, 'lid', null, 'Read the jar lid inscriptions');
+}
+
+function drawPaintingScene(ctx, kind, x, y, w, h) {
+  if (kind === 'market') {
+    const grad = ctx.createLinearGradient(0, y, 0, y + h);
+    grad.addColorStop(0, '#f2b04a'); grad.addColorStop(0.6, '#d96a3a');
+    grad.addColorStop(1, '#7a3b5e');
+    ctx.fillStyle = grad; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#ffe9a8';
+    ctx.beginPath(); ctx.arc(x + 52, y + 34, 19, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#40284a';
+    ctx.fillRect(x, y + h - 34, w, 34);
+    for (const [cx, r] of [[44, 26], [118, 34], [186, 22]]) {
+      ctx.beginPath(); ctx.arc(x + cx, y + h - 32, r, Math.PI, 0); ctx.fill();
+    }
+    ctx.fillRect(x + w - 26, y + 22, 11, h - 22);
+    ctx.beginPath(); ctx.arc(x + w - 20, y + 22, 12, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#ffd98a';
+    for (let i = 0; i < 9; i++) ctx.fillRect(x + 18 + i * 26, y + h - 22, 5, 7);
+  } else if (kind === 'garden') {
+    const grad = ctx.createLinearGradient(0, y, 0, y + h);
+    grad.addColorStop(0, '#bfe0d8'); grad.addColorStop(1, '#5d8a5e');
+    ctx.fillStyle = grad; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath(); ctx.arc(x + w - 44, y + 30, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2e5e3a';
+    for (let row = 0; row < 3; row++) {
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.ellipse(x + 26 + i * 42 + row * 12, y + h - 18 - row * 26, 30, 15, 0, Math.PI, 0);
+        ctx.fill();
+      }
+    }
+    ctx.strokeStyle = '#274d43'; ctx.lineWidth = 2.5;
+    for (const [bx, by] of [[52, 30], [92, 20], [132, 36]]) {
+      ctx.beginPath();
+      ctx.moveTo(x + bx - 9, y + by);
+      ctx.quadraticCurveTo(x + bx - 3, y + by - 7, x + bx, y + by);
+      ctx.quadraticCurveTo(x + bx + 3, y + by - 7, x + bx + 9, y + by);
+      ctx.stroke();
+    }
+  } else if (kind === 'field') {
+    const grad = ctx.createLinearGradient(0, y, 0, y + h);
+    grad.addColorStop(0, '#f7c65a'); grad.addColorStop(0.55, '#e88a3a');
+    grad.addColorStop(1, '#8a4a6e');
+    ctx.fillStyle = grad; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath(); ctx.arc(x + w / 2, y + 44, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6e3a5e';
+    ctx.fillRect(x, y + h - 46, w, 46);
+    ctx.strokeStyle = 'rgba(255,220,150,0.6)'; ctx.lineWidth = 2;
+    for (let i = -4; i <= 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2 + i * 14, y + h - 46);
+      ctx.lineTo(x + w / 2 + i * 44, y + h);
+      ctx.stroke();
+    }
+    const rand = rng(41);
+    for (let i = 0; i < 70; i++) {
+      ctx.fillStyle = i % 3 ? '#c98ad9' : '#e8a812';
+      ctx.beginPath();
+      ctx.arc(x + rand() * w, y + h - 44 + rand() * 42, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    const grad = ctx.createLinearGradient(0, y, 0, y + h);
+    grad.addColorStop(0, '#a8c8d8'); grad.addColorStop(1, '#3e5e4a');
+    ctx.fillStyle = grad; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#fff3c4';
+    ctx.beginPath(); ctx.arc(x + 44, y + 28, 15, 0, Math.PI * 2); ctx.fill();
+    for (const tx of [52, 118, 184]) {
+      ctx.fillStyle = '#5e3d20';
+      ctx.fillRect(x + tx - 6, y + 44, 12, h - 44);
+      ctx.fillStyle = '#2e6e44';
+      for (const [dx, dy, r] of [[0, 30, 34], [-26, 48, 24], [26, 48, 24]]) {
+        ctx.beginPath(); ctx.arc(x + tx + dx, y + dy, r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = '#8a4a26'; ctx.lineWidth = 4;
+      for (const dx of [-14, 0, 14]) {
+        ctx.beginPath();
+        ctx.moveTo(x + tx + dx, y + 58);
+        ctx.quadraticCurveTo(x + tx + dx + 4, y + 78, x + tx + dx, y + 96);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = '#274d33';
+    ctx.fillRect(x, y + h - 14, w, 14);
+  }
 }
 
 function drawPainting(ctx, state) {
+  groundShadow(ctx, 488, 266, 126, 7, 0.25);
   ctx.fillStyle = '#8a5a1e';
-  rr(ctx, 408, 116, 238, 152, 6); ctx.fill();
-  const grad = ctx.createLinearGradient(0, 126, 0, 258);
-  grad.addColorStop(0, '#f2b04a');
-  grad.addColorStop(0.6, '#d96a3a');
-  grad.addColorStop(1, '#7a3b5e');
-  ctx.fillStyle = grad;
-  ctx.fillRect(420, 128, 214, 104);
-  // Market skyline silhouette with domes and a minaret-like tower.
-  ctx.fillStyle = '#40284a';
-  ctx.fillRect(420, 196, 214, 36);
-  for (const [cx, r] of [[458, 24], [530, 30], [596, 20]]) {
-    ctx.beginPath(); ctx.arc(cx, 198, r, Math.PI, 0); ctx.fill();
-  }
-  ctx.fillRect(618, 140, 10, 92);
-  ctx.beginPath(); ctx.arc(623, 140, 11, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = '#ffe9a8';
-  ctx.beginPath(); ctx.arc(470, 152, 17, 0, Math.PI * 2); ctx.fill();
-  // Brass label plate: the scent trail, hidden in plain sight.
-  ctx.fillStyle = '#3a2a14';
-  ctx.fillRect(420, 234, 214, 26);
+  rr(ctx, 364, 100, 248, 162, 7); ctx.fill();
+  ctx.strokeStyle = '#e8a812'; ctx.lineWidth = 2.5; ctx.stroke();
+  drawPaintingScene(ctx, state.room.wing.painting, 376, 110, 224, 112);
+  ctx.strokeStyle = 'rgba(58,42,20,0.7)'; ctx.lineWidth = 2;
+  ctx.strokeRect(376, 110, 224, 112);
+  // Brass label plate: the scent trail by name, hidden in plain sight.
+  ctx.fillStyle = '#2a1c0c';
+  ctx.fillRect(376, 224, 224, 30);
   const t = state.room.trail;
-  text(ctx, t[0].split(' ')[0] + ' → ' + t[1].split(' ')[0] + ' → ' + t[2].split(' ')[0],
-    527, 248, 14, '#ffd98a', 'center', '800');
-  addHotspot(408, 116, 238, 152, 'painting', null, 'Read the painting label');
-}
-
-function drawSacks(ctx, state) {
-  const labels = ['PEPPER', 'RICE', 'CLOVE', 'SALT'];
-  const fills = ['#c9a86a', '#b98d54', '#d4b478', '#a87f4c'];
-  for (let i = 0; i < 4; i++) {
-    const x = 404 + i * 96;
-    const y = 372;
-    ctx.fillStyle = fills[i];
-    ctx.beginPath();
-    ctx.moveTo(x + 10, y + 98);
-    ctx.quadraticCurveTo(x - 4, y + 40, x + 22, y + 14);
-    ctx.lineTo(x + 62, y + 14);
-    ctx.quadraticCurveTo(x + 88, y + 40, x + 74, y + 98);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(90,60,25,0.55)'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#8a6a38';
-    ctx.fillRect(x + 20, y + 6, 44, 14);
-    // Stencilled weight: the keypad code, in plain sight.
-    ctx.fillStyle = '#fff6dd';
-    rr(ctx, x + 12, y + 38, 60, 44, 4); ctx.fill();
-    text(ctx, labels[i], x + 42, y + 50, 11, '#7a4a1a', 'center', '800');
-    text(ctx, state.room.codeDigits[i] + ' kg', x + 42, y + 70, 22, '#8a2e1e', 'center', '800');
-  }
-  text(ctx, 'SACK WEIGHTS, LEFT TO RIGHT', 596, 356, 13, '#5a3a14', 'center', '800');
-  addHotspot(404, 356, 384, 116, 'sacks', null, 'Read the sack weights');
-}
-
-function drawDesk(ctx, state) {
-  const room = state.room;
-  ctx.fillStyle = '#5e3d20';
-  rr(ctx, 812, 330, 150, 140, 6); ctx.fill();
-  ctx.fillStyle = '#6e4a28';
-  ctx.fillRect(812, 330, 150, 16);
-  // Open ledger on top.
-  ctx.fillStyle = '#fff6dd';
-  ctx.beginPath();
-  ctx.moveTo(887, 306); ctx.lineTo(836, 296); ctx.lineTo(836, 330); ctx.lineTo(887, 338);
-  ctx.lineTo(938, 330); ctx.lineTo(938, 296); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(120,90,40,0.6)'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.strokeStyle = 'rgba(90,70,40,0.55)';
-  for (let i = 0; i < 4; i++) {
-    ctx.beginPath(); ctx.moveTo(844, 306 + i * 7); ctx.lineTo(880, 310 + i * 7); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(894, 310 + i * 7); ctx.lineTo(930, 306 + i * 7); ctx.stroke();
-  }
-  addHotspot(830, 290, 114, 52, 'ledger', null, 'Read the ledger');
-  // The locked drawer (lock 1).
-  const open = room.locks[0].open;
-  ctx.fillStyle = open ? '#3a2812' : '#7d5230';
-  rr(ctx, 828, open ? 398 : 362, 118, 62, 5); ctx.fill();
-  ctx.strokeStyle = '#c9973a'; ctx.lineWidth = 3; ctx.stroke();
-  if (open) {
-    ctx.fillStyle = '#2a1c0c';
-    rr(ctx, 828, 356, 118, 44, 5); ctx.fill();
-    text(ctx, 'CRANK TAKEN', 887, 378, 12, '#ffd98a', 'center', '800');
-  }
-  drawPadlock(ctx, 887, open ? 429 : 393, open, 1);
-  text(ctx, 'LOCK 1 · DRAWER', 887, 452, 12, '#f7e3ae', 'center', '800');
-  addHotspot(828, 356, 118, 104, 'drawer', null, 'Open the drawer');
+  const trailText = dialLabel(t[0]) + ' → ' + dialLabel(t[1]) + ' → ' + dialLabel(t[2]);
+  textFit(ctx, trailText, 488, 240, 216, 18, '#ffd98a');
+  addHotspot(364, 100, 248, 162, 'painting', null, 'Read the painting label');
+  // Progress ribbon under the painting.
+  const open = state.room.locks.filter(l => l.open).length;
+  ctx.fillStyle = 'rgba(23,63,58,0.94)';
+  rr(ctx, 364, 270, 248, 32, 8); ctx.fill();
+  ctx.strokeStyle = '#e8a812'; ctx.lineWidth = 2; ctx.stroke();
+  text(ctx, 'LOCKS ' + open + '/3 · CLUES ' + state.cluesFound + '/48',
+    488, 287, 16, '#f7e3ae', 'center', '800');
 }
 
 export function drawPadlock(ctx, cx, cy, open, scale = 1) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
-  ctx.strokeStyle = open ? '#7ac74a' : '#d8d8d8';
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = open ? '#7ac74a' : '#e8e8e8';
+  ctx.lineWidth = 5.5;
   ctx.beginPath();
-  if (open) ctx.arc(7, -12, 11, Math.PI * 0.9, Math.PI * 2.05);
+  if (open) ctx.arc(8, -12, 11, Math.PI * 0.9, Math.PI * 2.05);
   else ctx.arc(0, -10, 11, Math.PI, 0);
   ctx.stroke();
   ctx.fillStyle = open ? '#4a8a2e' : '#b5502a';
-  rr(ctx, -17, -10, 34, 30, 5); ctx.fill();
+  rr(ctx, -18, -10, 36, 32, 6); ctx.fill();
+  ctx.strokeStyle = 'rgba(40,20,8,0.5)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#fff6dd';
-  ctx.beginPath(); ctx.arc(0, 2, 5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillRect(-2, 2, 4, 9);
+  ctx.beginPath(); ctx.arc(0, 3, 5.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillRect(-2.2, 3, 4.4, 10);
   ctx.restore();
+}
+
+function drawRulesBoard(ctx, state) {
+  ctx.fillStyle = '#274d43';
+  rr(ctx, 628, 100, 268, 154, 9); ctx.fill();
+  ctx.strokeStyle = '#8a5a1e'; ctx.lineWidth = 6; ctx.stroke();
+  text(ctx, 'THE VAULT RULES', 762, 121, 17, '#ffd98a', 'center', '800');
+  const lines = [
+    'KEY in a jar → drawer',
+    'SACK kg = keypad code',
+    'PAINTING trail → dial',
+  ];
+  lines.forEach((line, i) => {
+    const y = 150 + i * 30;
+    drawPadlock(ctx, 656, y - 2, state.room.locks[i].open, 0.62);
+    text(ctx, line, 682, y, 16, '#eaf6ee', 'left', '700');
+  });
+  text(ctx, 'wrong scent resets the dial', 762, 235, 14.5, '#ffb08a', 'center', '800');
+  addHotspot(628, 100, 268, 154, 'lid', null, 'Read the vault rules');
+}
+
+// Strings of dried chillies and bay leaves over the sacks: market
+// dressing that fills the wall between painting and sacks.
+function drawGarlands(ctx, state) {
+  const strings = [
+    { x: 368, colour: '#c41e1e', leaf: false },
+    { x: 700, colour: '#4a7a44', leaf: true },
+    { x: 742, colour: '#e8a812', leaf: false },
+  ];
+  for (const s of strings) {
+    ctx.strokeStyle = 'rgba(90,60,30,0.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(s.x, 304); ctx.lineTo(s.x, 352); ctx.stroke();
+    for (let i = 0; i < 5; i++) {
+      const y = 312 + i * 10;
+      ctx.fillStyle = s.colour;
+      if (s.leaf) {
+        ctx.beginPath();
+        ctx.ellipse(s.x + (i % 2 ? 6 : -6), y, 8, 4.5, i % 2 ? 0.6 : -0.6, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(s.x - 5, y - 4);
+        ctx.quadraticCurveTo(s.x + 7, y, s.x - 2, y + 9);
+        ctx.quadraticCurveTo(s.x - 7, y, s.x - 5, y - 4);
+        ctx.fill();
+      }
+    }
+  }
+  text(ctx, 'SACK kg = KEYPAD CODE', 488, 322, 16, '#5a3a14', 'center', '800');
+  ctx.strokeStyle = '#b5502a'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(390, 334); ctx.lineTo(586, 334); ctx.stroke();
+  text(ctx, 'read left to right', 488, 348, 12.5, '#7a4a1a', 'center', '600');
+}
+
+// One burlap sack: rolled cuff with the spice mound showing, rope
+// tie, stitched seams, a patch, and the weight stencilled huge —
+// the keypad code hiding in plain sight.
+function drawSack(ctx, x, label, mound, digit, index) {
+  const y = 368;
+  const fills = ['#c9a86a', '#b98d54', '#d4b478', '#a87f4c'];
+  groundShadow(ctx, x + 44, 502, 46, 8, 0.32);
+  ctx.fillStyle = fills[index];
+  ctx.beginPath();
+  ctx.moveTo(x + 8, 500);
+  ctx.quadraticCurveTo(x - 6, 440, x + 14, 402);
+  ctx.lineTo(x + 74, 402);
+  ctx.quadraticCurveTo(x + 94, 440, x + 80, 500);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,60,25,0.6)'; ctx.lineWidth = 2.5; ctx.stroke();
+  // Burlap weave.
+  ctx.strokeStyle = 'rgba(120,85,40,0.35)'; ctx.lineWidth = 1.5;
+  for (let wy = 416; wy < 496; wy += 11) {
+    ctx.beginPath(); ctx.moveTo(x + 6, wy); ctx.lineTo(x + 82, wy); ctx.stroke();
+  }
+  // Rolled cuff and the spice mound inside the open mouth.
+  ctx.fillStyle = '#8a6a38';
+  rr(ctx, x + 10, y + 16, 68, 24, 9); ctx.fill();
+  ctx.strokeStyle = 'rgba(70,45,18,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = mound;
+  ctx.beginPath(); ctx.ellipse(x + 44, y + 18, 27, 10, 0, Math.PI, 0); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + 44, y + 12, 15, 8, 0, Math.PI, 0); ctx.fill();
+  // Rope tie with a knot and loose ends.
+  ctx.strokeStyle = '#6e4a20'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(x + 12, y + 44); ctx.lineTo(x + 76, y + 44); ctx.stroke();
+  ctx.fillStyle = '#6e4a20';
+  ctx.beginPath(); ctx.arc(x + 66, y + 46, 5.5, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x + 66, y + 50); ctx.lineTo(x + 74, y + 66); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 64, y + 50); ctx.lineTo(x + 58, y + 64); ctx.stroke();
+  // Stitched side seams and a patch.
+  ctx.strokeStyle = 'rgba(90,60,25,0.7)'; ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(x + 14, y + 52); ctx.lineTo(x + 12, 494); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 74, y + 52); ctx.lineTo(x + 76, 494); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(160,120,70,0.85)';
+  rr(ctx, x + 58, 462, 20, 18, 3); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,60,25,0.6)'; ctx.stroke();
+  // Stencilled name and the huge weight digit.
+  text(ctx, label, x + 44, y + 66, 16, '#5a3a14', 'center', '800');
+  text(ctx, String(digit), x + 34, y + 102, 46, '#8a2e1e', 'center', '800');
+  text(ctx, 'kg', x + 62, y + 112, 19, '#8a2e1e', 'center', '800');
+}
+
+function drawSacks(ctx, state) {
+  const sacks = [
+    ['PEPPER', '#7a2e1e'], ['RICE', '#f2e6c8'], ['CLOVE', '#4a2c1a'], ['SALT', '#ffffff'],
+  ];
+  sacks.forEach(([label, mound], i) => {
+    drawSack(ctx, 368 + i * 96, label, mound, state.room.codeDigits[i], i);
+  });
+  addHotspot(364, 360, 388, 144, 'sacks', null, 'Read the sack weights');
+}
+
+function drawDesk(ctx, state) {
+  const room = state.room;
+  groundShadow(ctx, 808, 502, 62, 8, 0.3);
+  // Open ledger on top, margin note and all.
+  ctx.fillStyle = '#fff6dd';
+  ctx.beginPath();
+  ctx.moveTo(808, 342); ctx.lineTo(758, 332); ctx.lineTo(758, 368); ctx.lineTo(808, 376);
+  ctx.lineTo(858, 368); ctx.lineTo(858, 332); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,90,40,0.65)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(90,70,40,0.55)';
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath(); ctx.moveTo(766, 342 + i * 7); ctx.lineTo(800, 346 + i * 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(816, 346 + i * 7); ctx.lineTo(850, 342 + i * 7); ctx.stroke();
+  }
+  ctx.strokeStyle = '#b5502a'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(816, 360); ctx.lineTo(850, 356); ctx.stroke();
+  addHotspot(752, 326, 112, 54, 'ledger', null, 'Read the ledger');
+  // Desk body and the locked drawer (lock 1).
+  ctx.fillStyle = '#5e3d20';
+  rr(ctx, 752, 374, 112, 126, 6); ctx.fill();
+  ctx.fillStyle = '#6e4a28';
+  ctx.fillRect(752, 374, 112, 14);
+  const open = room.locks[0].open;
+  if (open) {
+    ctx.fillStyle = '#2a1c0c';
+    rr(ctx, 764, 396, 88, 40, 5); ctx.fill();
+    text(ctx, 'CRANK TAKEN', 808, 417, 12.5, '#ffd98a', 'center', '800');
+    ctx.fillStyle = '#7d5230';
+    rr(ctx, 764, 438, 88, 34, 5); ctx.fill();
+    ctx.strokeStyle = '#c9973a'; ctx.lineWidth = 2.5; ctx.stroke();
+    drawPadlock(ctx, 808, 452, true, 0.72);
+  } else {
+    ctx.fillStyle = '#7d5230';
+    rr(ctx, 764, 396, 88, 76, 5); ctx.fill();
+    ctx.strokeStyle = '#c9973a'; ctx.lineWidth = 3; ctx.stroke();
+    drawPadlock(ctx, 808, 428, false, 1.05);
+  }
+  ctx.fillStyle = '#3a2812';
+  rr(ctx, 758, 478, 100, 20, 5); ctx.fill();
+  text(ctx, 'LOCK 1 · DRAWER', 766, 489, 12, '#f7e3ae', 'left', '800');
+  addHotspot(758, 390, 100, 112, 'drawer', null, 'Open the drawer');
+}
+
+function doorPath(ctx, arch, inset) {
+  const x0 = 972 + inset;
+  const x1 = 1104 - inset;
+  const cx = 1038;
+  ctx.beginPath();
+  if (arch === 'pointed') {
+    ctx.moveTo(x0, 500);
+    ctx.lineTo(x0, 210);
+    ctx.quadraticCurveTo(x0, 128, cx, 100 + inset);
+    ctx.quadraticCurveTo(x1, 128, x1, 210);
+    ctx.lineTo(x1, 500);
+  } else if (arch === 'round') {
+    ctx.moveTo(x0, 500);
+    ctx.lineTo(x0, 198);
+    ctx.arc(cx, 198, (x1 - x0) / 2, Math.PI, 0);
+    ctx.lineTo(x1, 500);
+  } else if (arch === 'horseshoe') {
+    ctx.moveTo(x0 - 4, 500);
+    ctx.lineTo(x0 - 2, 216);
+    ctx.ellipse(cx, 202, (x1 - x0) / 2 + 6, 92 - inset, 0, Math.PI, 0);
+    ctx.lineTo(x1 + 4, 500);
+  } else {
+    ctx.moveTo(x0, 500);
+    ctx.lineTo(x0, 128 + inset);
+    ctx.lineTo(x1, 128 + inset);
+    ctx.lineTo(x1, 500);
+  }
+  ctx.closePath();
 }
 
 function drawDoor(ctx, state) {
   const room = state.room;
   const allOpen = room.locks.every(l => l.open);
-  // Arched door frame.
+  groundShadow(ctx, 1038, 503, 72, 8, 0.3);
   ctx.fillStyle = '#4a3220';
-  ctx.beginPath();
-  ctx.moveTo(972, 470); ctx.lineTo(972, 190);
-  ctx.quadraticCurveTo(972, 104, 1042, 104);
-  ctx.quadraticCurveTo(1112, 104, 1112, 190);
-  ctx.lineTo(1112, 470); ctx.closePath(); ctx.fill();
+  doorPath(ctx, room.wing.arch, 0); ctx.fill();
+  ctx.strokeStyle = '#2a1c0c'; ctx.lineWidth = 3; ctx.stroke();
+  if (room.wing.arch === 'lintel') {
+    ctx.fillStyle = '#3a2812';
+    rr(ctx, 958, 98, 160, 28, 5); ctx.fill();
+    ctx.fillStyle = '#c9973a';
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath(); ctx.arc(978 + i * 24, 112, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
   if (allOpen) {
-    const dawn = ctx.createLinearGradient(0, 120, 0, 470);
+    const dawn = ctx.createLinearGradient(0, 110, 0, 500);
     dawn.addColorStop(0, '#ffe9a8');
     dawn.addColorStop(0.55, '#f2a04a');
     dawn.addColorStop(1, '#d96a3a');
@@ -298,125 +621,211 @@ function drawDoor(ctx, state) {
   } else {
     ctx.fillStyle = '#7a4a26';
   }
-  ctx.beginPath();
-  ctx.moveTo(986, 470); ctx.lineTo(986, 196);
-  ctx.quadraticCurveTo(986, 118, 1042, 118);
-  ctx.quadraticCurveTo(1098, 118, 1098, 196);
-  ctx.lineTo(1098, 470); ctx.closePath(); ctx.fill();
+  doorPath(ctx, room.wing.arch, 14); ctx.fill();
   if (!allOpen) {
     ctx.strokeStyle = 'rgba(50,30,12,0.6)'; ctx.lineWidth = 3;
-    for (const x of [1014, 1042, 1070]) {
-      ctx.beginPath(); ctx.moveTo(x, 132); ctx.lineTo(x, 470); ctx.stroke();
+    for (const x of [1010, 1038, 1066]) {
+      ctx.beginPath(); ctx.moveTo(x, 150); ctx.lineTo(x, 500); ctx.stroke();
     }
-    // Iron bands and studs.
     ctx.fillStyle = '#33302e';
-    ctx.fillRect(986, 210, 112, 14);
-    ctx.fillRect(986, 420, 112, 14);
+    ctx.fillRect(986, 216, 104, 15);
+    ctx.fillRect(986, 430, 104, 15);
     ctx.fillStyle = '#c9973a';
     for (let i = 0; i < 5; i++) {
-      ctx.beginPath(); ctx.arc(1000 + i * 22, 217, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(1000 + i * 22, 427, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(998 + i * 20, 224, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(998 + i * 20, 438, 4, 0, Math.PI * 2); ctx.fill();
     }
   } else {
-    ctx.fillStyle = '#40284a';
-    ctx.fillRect(986, 400, 112, 70);
-    for (const [cx, r] of [[1010, 20], [1066, 26]]) {
-      ctx.beginPath(); ctx.arc(cx, 402, r, Math.PI, 0); ctx.fill();
-    }
     ctx.fillStyle = '#fff3c4';
-    ctx.beginPath(); ctx.arc(1042, 196, 28, 0, Math.PI * 2); ctx.fill();
-    text(ctx, 'DAWN', 1042, 150, 16, '#5a2405', 'center', '800');
+    ctx.beginPath(); ctx.arc(1038, 196, 30, 0, Math.PI * 2); ctx.fill();
+    text(ctx, 'DAWN', 1038, 152, 17, '#5a2405', 'center', '800');
+    ctx.fillStyle = '#40284a';
+    ctx.fillRect(986, 428, 104, 72);
+    for (const [cx, r] of [[1012, 22], [1066, 28]]) {
+      ctx.beginPath(); ctx.arc(cx, 430, r, Math.PI, 0); ctx.fill();
+    }
+    ctx.fillStyle = '#ffd98a';
+    for (let i = 0; i < 5; i++) ctx.fillRect(996 + i * 20, 452, 6, 8);
   }
-  // The three locks on the door face.
+  // The three locks on the door face, big and labelled.
   const lockYs = [258, 326, 394];
   room.locks.forEach((lock, i) => {
-    drawPadlock(ctx, 1042, lockYs[i], lock.open, 1.05);
+    drawPadlock(ctx, 1038, lockYs[i], lock.open, 1.2);
     ctx.fillStyle = lock.open ? '#2e6e1e' : '#8a2e1e';
-    rr(ctx, 1012, lockYs[i] + 22, 60, 18, 5); ctx.fill();
-    text(ctx, lock.open ? (i + 1) + ' OPEN ✓' : 'LOCK ' + (i + 1), 1042, lockYs[i] + 32, 11,
-      '#ffffff', 'center', '800');
+    rr(ctx, 1000, lockYs[i] + 24, 76, 20, 6); ctx.fill();
+    text(ctx, lock.open ? (i + 1) + ' OPEN ✓' : 'LOCK ' + (i + 1),
+      1038, lockYs[i] + 35, 12.5, '#ffffff', 'center', '800');
   });
-  // Scent trail dots above the door.
-  room.trail.forEach((name, i) => {
-    const done = room.locks[2].open || i < room.dialStep;
-    ctx.fillStyle = spiceByName(name).colour;
-    ctx.beginPath(); ctx.arc(1014 + i * 28, 96, 10, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = done ? '#7ac74a' : '#fff6dd'; ctx.lineWidth = 3; ctx.stroke();
-  });
-  addHotspot(972, 104, 140, 366, 'door', null, 'Try the door');
+  addHotspot(966, 96, 144, 406, 'door', null, 'Try the door');
 }
 
 function drawKeypad(ctx, state) {
   const room = state.room;
   ctx.fillStyle = '#26343a';
-  rr(ctx, 1128, 104, 128, 196, 10); ctx.fill();
+  rr(ctx, 1116, 100, 152, 176, 11); ctx.fill();
   ctx.strokeStyle = '#c9973a'; ctx.lineWidth = 3; ctx.stroke();
-  text(ctx, 'LOCK 2 · KEYPAD', 1192, 122, 13, '#ffd98a', 'center', '800');
+  text(ctx, 'LOCK 2 · KEYPAD', 1192, 117, 14, '#ffd98a', 'center', '800');
   ctx.fillStyle = room.locks[1].open ? '#2e6e1e' : '#10181c';
-  rr(ctx, 1142, 136, 100, 34, 5); ctx.fill();
+  rr(ctx, 1130, 128, 124, 38, 6); ctx.fill();
   const shown = room.locks[1].open ? 'OPEN ✓' :
     (room.keypadEntry + '····').slice(0, 4).split('').join(' ');
-  text(ctx, shown, 1192, 154, 20, room.locks[1].open ? '#c8ffb0' : '#7ae8c8', 'center', '800');
+  text(ctx, shown, 1192, 148, 23, room.locks[1].open ? '#c8ffb0' : '#7ae8c8', 'center', '800');
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'];
   keys.forEach((k, i) => {
-    const x = 1142 + (i % 3) * 36;
-    const y = 180 + Math.floor(i / 3) * 29;
+    const x = 1132 + (i % 3) * 42;
+    const y = 174 + Math.floor(i / 3) * 25;
     ctx.fillStyle = '#3d545e';
-    rr(ctx, x, y, 30, 24, 5); ctx.fill();
-    text(ctx, k, x + 15, y + 13, 15, '#ffffff', 'center', '800');
-    addHotspot(x, y, 30, 24, 'keypad', k, 'Keypad ' + k);
+    rr(ctx, x, y, 36, 22, 5); ctx.fill();
+    text(ctx, k, x + 18, y + 12, 15, '#ffffff', 'center', '800');
+    addHotspot(x, y, 36, 22, 'keypad', k, 'Keypad ' + k);
   });
 }
 
+// The scent dial: eight wedges ringed with their spice names printed
+// on the dial face, the next scent ringed in white and named below.
 function drawDial(ctx, state) {
   const room = state.room;
   ctx.fillStyle = '#3a2a3e';
-  rr(ctx, 1128, 312, 128, 158, 10); ctx.fill();
+  rr(ctx, 1116, 284, 152, 216, 11); ctx.fill();
   ctx.strokeStyle = '#c9973a'; ctx.lineWidth = 3; ctx.stroke();
-  text(ctx, 'LOCK 3 · SCENT DIAL', 1192, 328, 12, '#ffd98a', 'center', '800');
-  const cx = 1192, cy = 398, r = 52;
+  const title = room.locks[2].open ? 'LOCK 3 · SCENT DIAL' :
+    'LOCK 3 · DIAL · TRAIL ' + room.dialStep + '/3';
+  textFit(ctx, title, 1192, 301, 142, 14, '#ffd98a');
+  const cx = 1192;
+  const cy = 388;
   room.dial.forEach((name, i) => {
     const a0 = (i / 8) * Math.PI * 2 - Math.PI / 2;
     const a1 = ((i + 1) / 8) * Math.PI * 2 - Math.PI / 2;
-    const isNext = !room.locks[2].open && name === room.trail[room.dialStep] && room.trailRead;
-    ctx.fillStyle = spiceByName(name).colour;
+    const mid = (a0 + a1) / 2;
+    const isNext = !room.locks[2].open && room.crankFitted &&
+      name === room.trail[room.dialStep];
+    const colour = spiceByName(name).colour;
+    // Inner wedge.
+    ctx.fillStyle = colour;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, r, a0 + 0.03, a1 - 0.03);
+    ctx.arc(cx, cy, 46, a0 + 0.025, a1 - 0.025);
     ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,16,8,0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+    // Outer name ring sector, darkened so white type reads on it.
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 74, a0 + 0.025, a1 - 0.025);
+    ctx.arc(cx, cy, 48, a1 - 0.025, a0 + 0.025, true);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(20,10,24,0.42)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(30,16,8,0.55)'; ctx.stroke();
     if (isNext) {
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 74, a0 + 0.02, a1 - 0.02);
+      ctx.arc(cx, cy, 48, a1 - 0.02, a0 + 0.02, true);
+      ctx.closePath(); ctx.stroke();
+      const tx = cx + Math.cos(mid) * 82;
+      const ty = cy + Math.sin(mid) * 82;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(cx + Math.cos(mid - 0.16) * 74, cy + Math.sin(mid - 0.16) * 74);
+      ctx.lineTo(cx + Math.cos(mid + 0.16) * 74, cy + Math.sin(mid + 0.16) * 74);
+      ctx.closePath(); ctx.fill();
     }
-    const mid = (a0 + a1) / 2;
-    const lx = cx + Math.cos(mid) * (r + 0);
-    const ly = cy + Math.sin(mid) * (r + 0);
-    addHotspot(lx - 20, ly - 20, 40, 40, 'dial', name, 'Turn dial to ' + name);
+    // The spice name, tangential on its sector.
+    const label = dialLabel(name);
+    ctx.save();
+    ctx.translate(cx + Math.cos(mid) * 61, cy + Math.sin(mid) * 61);
+    ctx.rotate(mid + Math.PI / 2 + (Math.cos(mid) < 0 ? Math.PI : 0));
+    ctx.font = '800 ' + (label.length > 8 ? 8.5 : 10) + 'px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(20,10,24,0.85)';
+    ctx.fillText(label, 1, 1);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(label, 0, 0);
+    ctx.restore();
+    const hx = cx + Math.cos(mid) * 40;
+    const hy = cy + Math.sin(mid) * 40;
+    addHotspot(hx - 24, hy - 24, 48, 48, 'dial', name, 'Turn dial to ' + name);
   });
   ctx.fillStyle = '#f7e3ae';
-  ctx.beginPath(); ctx.arc(cx, cy, 19, 0, Math.PI * 2); ctx.fill();
-  text(ctx, room.crankFitted ? '✦' : 'NO', cx, cy - 4, 13, '#5a3a14', 'center', '800');
-  text(ctx, room.crankFitted ? 'CRANK' : 'CRANK', cx, cy + 10, 9, '#5a3a14', 'center', '800');
-  // Trail progress under the dial.
-  text(ctx, room.locks[2].open ? 'TRAIL COMPLETE ✓' :
-    'TRAIL ' + room.dialStep + '/3 ' + '✓'.repeat(room.dialStep) + '·'.repeat(3 - room.dialStep),
-    1192, 460, 12, '#e8d8ff', 'center', '800');
+  ctx.beginPath(); ctx.arc(cx, cy, 21, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#8a5a1e'; ctx.lineWidth = 2.5; ctx.stroke();
+  text(ctx, room.crankFitted ? '✦' : 'NO', cx, cy - 6, 14, '#5a3a14', 'center', '800');
+  text(ctx, 'CRANK', cx, cy + 9, 9, '#5a3a14', 'center', '800');
+  if (room.locks[2].open) {
+    textFit(ctx, 'TRAIL COMPLETE ✓', 1192, 482, 142, 15, '#7ac74a');
+  } else if (!room.crankFitted) {
+    textFit(ctx, 'NEEDS ITS CRANK', 1192, 482, 142, 15, '#ffb08a');
+  } else {
+    textFit(ctx, 'NEXT: ' + dialLabel(room.trail[room.dialStep]),
+      1192, 482, 142, 16, '#ffd98a');
+  }
 }
 
-function drawRulesBoard(ctx, state) {
-  ctx.fillStyle = '#274d43';
-  rr(ctx, 664, 116, 292, 152, 8); ctx.fill();
-  ctx.strokeStyle = '#8a5a1e'; ctx.lineWidth = 6; ctx.stroke();
-  text(ctx, 'THE VAULT RULES', 810, 138, 16, '#ffd98a', 'center', '800');
-  const lines = [
-    '1  KEY hides in a spice jar → drawer',
-    '2  SACK weights are the keypad code',
-    '3  PAINTING names the scent trail',
-    'wrong jar or scent resets the dial',
-  ];
-  lines.forEach((line, i) => {
-    text(ctx, line, 684, 168 + i * 25, 14.5, i === 3 ? '#ffb08a' : '#eaf6ee', 'left', '700');
+function drawCrate(ctx, x, y, w, h, mound, label) {
+  groundShadow(ctx, x + w / 2, y + h + 3, w / 2, 7, 0.3);
+  ctx.fillStyle = '#8a6238';
+  rr(ctx, x, y, w, h, 4); ctx.fill();
+  ctx.strokeStyle = 'rgba(60,38,16,0.7)'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(60,38,16,0.45)'; ctx.lineWidth = 2;
+  for (let i = 1; i < 3; i++) {
+    ctx.beginPath(); ctx.moveTo(x, y + (h / 3) * i); ctx.lineTo(x + w, y + (h / 3) * i); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(x + 4, y + 4); ctx.lineTo(x + w - 4, y + h - 4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + w - 4, y + 4); ctx.lineTo(x + 4, y + h - 4); ctx.stroke();
+  ctx.fillStyle = mound;
+  ctx.beginPath(); ctx.ellipse(x + w / 2, y + 2, w / 2 - 8, 13, 0, Math.PI, 0); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + w / 2, y - 4, w / 4, 9, 0, Math.PI, 0); ctx.fill();
+  text(ctx, label, x + w / 2, y + h - 14, 12, '#fff6dd', 'center', '800');
+}
+
+// The floor earns its keep: crates of spice, open piles, scattered
+// grains and a footprint trail crossing the rug to the door.
+function drawFloorDressing(ctx, state) {
+  drawCrate(ctx, 8, 514, 84, 80, '#e8a812', 'SAFFRON');
+  drawCrate(ctx, 98, 514, 84, 80, '#b23a1e', 'PAPRIKA');
+  drawCrate(ctx, 1110, 514, 78, 80, '#7a9a3a', 'CARDAMOM');
+  drawCrate(ctx, 1194, 514, 78, 80, '#d96a8a', 'ROSE');
+  const piles = [[470, '#e0b400'], [592, '#b23a1e'], [714, '#7a9a3a']];
+  for (const [px, colour] of piles) {
+    groundShadow(ctx, px, 594, 44, 7, 0.3);
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(px - 42, 594);
+    ctx.quadraticCurveTo(px - 12, 560, px, 556);
+    ctx.quadraticCurveTo(px + 12, 560, px + 42, 594);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.beginPath(); ctx.ellipse(px - 8, 572, 12, 6, -0.5, 0, Math.PI * 2); ctx.fill();
+  }
+  const rand = rng(state.room.room * 977 + 5);
+  for (let i = 0; i < 130; i++) {
+    ctx.fillStyle = ['#e8a812', '#b23a1e', '#7a9a3a', '#f2e6c8'][i % 4];
+    ctx.globalAlpha = 0.5;
+    ctx.fillRect(210 + rand() * 880, 512 + rand() * 78, 3.5, 3.5);
+  }
+  ctx.globalAlpha = 1;
+  // Footprints: whoever was here before followed the same trail.
+  const steps = [[248, 582], [338, 570], [432, 580], [532, 564],
+    [636, 574], [738, 558], [832, 568]];
+  steps.forEach(([sx, sy], i) => {
+    ctx.save();
+    ctx.translate(sx, sy + (i % 2 ? 7 : -7));
+    ctx.rotate(-0.25 + (i % 2 ? 0.18 : -0.1));
+    ctx.fillStyle = 'rgba(40,22,10,0.38)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(11, 0, 6, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   });
-  addHotspot(664, 116, 292, 152, 'lid', null, 'Read the vault rules');
+}
+
+function drawNightVignette(ctx) {
+  const grad = ctx.createRadialGradient(640, 330, 360, 640, 330, 840);
+  grad.addColorStop(0, 'rgba(26,14,36,0)');
+  grad.addColorStop(1, 'rgba(26,14,36,0.34)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 88, W, 508);
 }
 
 export function drawRoom(ctx, state) {
@@ -424,15 +833,17 @@ export function drawRoom(ctx, state) {
   drawShelves(ctx, state);
   drawPainting(ctx, state);
   drawRulesBoard(ctx, state);
+  drawGarlands(ctx, state);
   drawSacks(ctx, state);
   drawDesk(ctx, state);
   drawDoor(ctx, state);
   drawKeypad(ctx, state);
   drawDial(ctx, state);
-  // Locks progress ribbon over the scene.
-  const open = state.room.locks.filter(l => l.open).length;
-  ctx.fillStyle = 'rgba(23,63,58,0.92)';
-  rr(ctx, 404, 278, 244, 34, 8); ctx.fill();
-  text(ctx, 'LOCKS ' + open + '/3 · CLUES ' + state.cluesFound + '/48 · JARS ' +
-    state.room.jarsOpened + '/12', 526, 296, 14, '#f7e3ae', 'center', '800');
+  drawFloorDressing(ctx, state);
+  drawNightVignette(ctx);
+  // Auntie Bisi in the foreground, guarding the door, bubble above.
+  drawGuardian(ctx, state, 920, 592);
+  drawSpeechBubble(ctx, state, 600, 246, 276);
+  addHotspot(852, 262, 140, 332, 'keeper', null,
+    'Ask Auntie Bisi, the vault keeper');
 }

@@ -4,9 +4,10 @@
 import { newGame, searchJar, examineSacks, examinePainting, openDrawer,
   pressKeypad, turnDial, tryDoor, useHint } from './state.js';
 import { ROOM_NAMES, totalLocks, totalClues } from './rooms.js';
-import { SPICES } from './spices.js';
+import { SPICES, dialLabel } from './spices.js';
 import { medalSlots } from './medals.js';
-import { MODES } from './config.js';
+import { MODES, WINGS, LOCK_POINTS, streakMult, nextLockValue } from './config.js';
+import { keeperLine, keeperMood, keeperGazeTarget, askKeeper } from './keeper.js';
 
 export function runSelftest() {
   const results = [];
@@ -44,6 +45,28 @@ export function runSelftest() {
   check('96 medals', medalSlots() === 96);
   check('24 spices', SPICES.length === 24);
   check('4 modes', MODES.length === 4);
+  // The keeper watches the right lock and says the true next step.
+  const fresh = newGame('story');
+  check('keeper line at start', /brass key sleeps/.test(keeperLine(fresh)) &&
+    keeperGazeTarget(fresh) === 'jars' && keeperMood(fresh) === 'stern');
+  searchJar(fresh, fresh.room.keyJar);
+  check('keeper follows progress', keeperGazeTarget(fresh) === 'drawer');
+  const asked = askKeeper(fresh);
+  check('asking the keeper nudges', /Auntie Bisi:/.test(asked) && fresh.keeperAsks === 1);
+  check('keeper celebrates finished', keeperMood({ ...fresh, finished: true }) === 'celebrating');
+  // Four wings, four geometries: arch, motif, floor and painting differ.
+  const distinct = key => new Set(WINGS.map(w => w[key])).size === 4;
+  check('4 wing geometries distinct',
+    distinct('arch') && distinct('motif') && distinct('floorStyle') && distinct('painting'));
+  // Every dial label is short, unique and printed from real data.
+  const labels = SPICES.map(sp => dialLabel(sp.name));
+  check('dial labels short + unique',
+    labels.every(l => l.length <= 9) && new Set(labels).size === 24);
+  // The amber plate prices the next lock exactly as it will pay.
+  const priced = newGame('master');
+  priced.streak = 20;
+  check('score maths capped + exact',
+    streakMult(21) === 8 && nextLockValue(priced) === LOCK_POINTS * 8 * 3);
   // Full playthrough of all 12 rooms.
   const full = newGame('dawn');
   let guard = 0;

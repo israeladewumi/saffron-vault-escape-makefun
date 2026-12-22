@@ -6,6 +6,7 @@ import {
   searchJar, examineSacks, examinePainting, examineLedger, examineLid,
   openDrawer, pressKeypad, turnDial, useHint, tryDoor, newGame,
 } from './state.js';
+import { askKeeper } from './keeper.js';
 import { sfx } from './audio.js';
 
 export function dispatch(state, action, arg) {
@@ -35,6 +36,7 @@ export function dispatch(state, action, arg) {
       break;
     }
     case 'door': if (tryDoor(state)) sfx.door(); else sfx.wrong(); break;
+    case 'keeper': askKeeper(state); sfx.jar(); break;
     case 'hint': useHint(state); break;
     case 'atlas':
       state.screen = state.screen === 'atlas' ? 'room' : 'atlas';
@@ -77,6 +79,7 @@ export function attachInput(canvas, state, redraw) {
     if (/^[0-9]$/.test(k)) { pressKeypad(state, k); }
     else if (k === 'Backspace') { state.room.keypadEntry = state.room.keypadEntry.slice(0, -1); }
     else if (k === 'h' || k === 'H') useHint(state);
+    else if (k === 'k' || k === 'K') dispatch(state, 'keeper');
     else if (k === 'a' || k === 'A') dispatch(state, 'atlas');
     else if (k === 'r' || k === 'R') dispatch(state, 'restart');
     else if (k === 'Tab') {
